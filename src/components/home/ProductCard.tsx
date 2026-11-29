@@ -68,11 +68,11 @@ export default function ProductCard({ product: baseProduct }: ProductCardProps) 
 
       {/* تفاصيل المنتج */}
       <div className="flex flex-1 flex-col px-2.5 pb-2.5 pt-2 text-center">
-        <h3 className="line-clamp-1 text-[13px] font-black leading-snug text-[var(--color-text-primary)] transition-colors group-hover:text-[var(--color-primary)] sm:text-sm">
+        <h3 className="product-text-name line-clamp-1 font-black leading-snug transition-colors">
           {product.name}
         </h3>
         {product.description && (
-          <p className="mt-0.5 line-clamp-2 text-[11px] leading-relaxed text-[var(--color-text-muted)]">
+          <p className="product-text-description mt-0.5 line-clamp-2 leading-relaxed">
             {product.description}
           </p>
         )}
@@ -83,7 +83,7 @@ export default function ProductCard({ product: baseProduct }: ProductCardProps) 
             {priceRange.isRange && (
               <span className="text-[11px] font-bold text-[var(--color-text-muted)]">من</span>
             )}
-            <span className="text-[17px] font-black leading-none text-[var(--color-text-primary)]">
+            <span className="product-text-price font-black leading-none">
               {formatPriceRange(priceRange)}
               <span className="mr-1 text-[11px] font-bold">ج.م</span>
             </span>

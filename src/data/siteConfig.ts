@@ -29,3 +29,5 @@ export const SOCIAL_PREVIEW_IMAGE_URL =
 
 export const RESTAURANT_NAME = "روزماري";
 
+/** الشعار الافتراضي يُستخدم فقط لو مفيش لوجو محفوظ في إعدادات المتجر */
+export const DEFAULT_LOGO_URL = "/images/logo-rosemary-green.png";

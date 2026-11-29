@@ -11,6 +11,7 @@ import { OfferModel } from "@/models/Offer";
 import { StoreSettingsModel } from "@/models/StoreSettings";
 import { resolveTheme, themeCss, type ThemeColors } from "@/lib/theme";
 import { toPublicBanner, toPublicCategory, toPublicOffer, toPublicProduct } from "@/lib/serialize";
+import { DEFAULT_LOGO_URL } from "@/data/siteConfig";
 import { STOREFRONT_TAG } from "@/lib/storefront-tags";
 import type { Category, Product } from "@/types";
 
@@ -61,6 +62,18 @@ export async function getThemeCss(): Promise<string> {
   const settings = await StoreSettingsModel.findOne().select("theme").lean();
   const theme = (settings as { theme?: Partial<ThemeColors> } | null)?.theme;
   return themeCss(resolveTheme(theme));
+}
+
+/** شعار المتجر المحفوظ — يُقرأ على السيرفر مرة واحدة ويُمرَّر للحالة المشتركة */
+export async function getPublicLogoUrl(): Promise<string> {
+  "use cache";
+  cacheLife("storefront");
+  cacheTag(STOREFRONT_TAG);
+
+  await connectToDatabase();
+  const settings = await StoreSettingsModel.findOne().select("logoUrl").lean();
+  const logoUrl = (settings as { logoUrl?: string } | null)?.logoUrl;
+  return typeof logoUrl === "string" && logoUrl.trim() ? logoUrl.trim() : DEFAULT_LOGO_URL;
 }
 
 export interface PublicTickerSettings {

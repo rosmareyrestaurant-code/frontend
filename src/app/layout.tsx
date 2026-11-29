@@ -5,7 +5,8 @@ import SiteChrome from "@/components/layout/SiteChrome";
 import { DeliveryProvider } from "@/context/DeliveryContext";
 import { Toaster } from "sonner";
 import { SITE_CONTACT, SOCIAL_PREVIEW_IMAGE_URL } from "@/data/siteConfig";
-import { getPublicTicker, getThemeCss } from "@/lib/storefront";
+import { getPublicLogoUrl, getPublicTicker, getThemeCss } from "@/lib/storefront";
+import { BrandProvider } from "@/components/common/BrandProvider";
 
 const cairo = Cairo({
   subsets: ["arabic", "latin"],
@@ -100,7 +101,11 @@ export default async function RootLayout({
 }: {
   children: React.ReactNode;
 }) {
-  const [themeCss, ticker] = await Promise.all([getThemeCss(), getPublicTicker()]);
+  const [themeCss, ticker, logoUrl] = await Promise.all([
+    getThemeCss(),
+    getPublicTicker(),
+    getPublicLogoUrl(),
+  ]);
   return (
     <html lang="ar" dir="rtl" className={`${cairo.variable} h-full antialiased`}>
       <body className="min-h-full flex flex-col font-sans bg-[var(--color-page-background)] text-[var(--color-text-primary)] antialiased">
@@ -109,31 +114,33 @@ export default async function RootLayout({
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(restaurantJsonLd) }}
         />
-        <DeliveryProvider>
-          <Toaster
-            position="top-right"
-            expand={false}
-            richColors={false}
-            closeButton
-            visibleToasts={3}
-            duration={2800}
-            offset={16}
-            toastOptions={{
-              unstyled: true,
-              classNames: {
-                toast: "store-sonner-toast",
-                title: "store-sonner-title",
-                description: "store-sonner-description",
-                success: "store-sonner-success",
-                info: "store-sonner-info",
-                error: "store-sonner-error",
-                warning: "store-sonner-warning",
-                loading: "store-sonner-loading",
-              },
-            }}
-          />
-          <SiteChrome ticker={ticker}>{children}</SiteChrome>
-        </DeliveryProvider>
+        <BrandProvider initialLogoUrl={logoUrl}>
+          <DeliveryProvider>
+            <Toaster
+              position="top-right"
+              expand={false}
+              richColors={false}
+              closeButton
+              visibleToasts={3}
+              duration={2800}
+              offset={16}
+              toastOptions={{
+                unstyled: true,
+                classNames: {
+                  toast: "store-sonner-toast",
+                  title: "store-sonner-title",
+                  description: "store-sonner-description",
+                  success: "store-sonner-success",
+                  info: "store-sonner-info",
+                  error: "store-sonner-error",
+                  warning: "store-sonner-warning",
+                  loading: "store-sonner-loading",
+                },
+              }}
+            />
+            <SiteChrome ticker={ticker}>{children}</SiteChrome>
+          </DeliveryProvider>
+        </BrandProvider>
       </body>
     </html>
   );
