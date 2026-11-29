@@ -3,6 +3,7 @@
  * كل ما يصل من العميل يجب أن يمرّ من هنا قبل أي استعلام أو حفظ.
  */
 import { z } from "zod";
+import { PRODUCT_FONT_SIZE_MAX, PRODUCT_FONT_SIZE_MIN } from "@/lib/theme";
 
 const EGY_PHONE = /^01[0-5]\d{8}$/;
 
@@ -406,6 +407,13 @@ const hexRequired = z
   .trim()
   .regex(HEX_COLOR, "لون HEX غير صحيح — لازم يبدأ بـ # ويتبعه 6 أرقام أو حروف مثل #50604D");
 
+/** حجم خط منتج: رقم صحيح بالـ px داخل حدود آمنة للعرض على الموبايل */
+const productFontSize = z
+  .number()
+  .int("حجم الخط لازم يكون رقماً صحيحاً")
+  .min(PRODUCT_FONT_SIZE_MIN, `أصغر حجم مسموح ${PRODUCT_FONT_SIZE_MIN}px`)
+  .max(PRODUCT_FONT_SIZE_MAX, `أكبر حجم مسموح ${PRODUCT_FONT_SIZE_MAX}px`);
+
 const themeColorsSchema = z.object({
   primary: hexRequired,
   icon: hexRequired,
@@ -418,6 +426,12 @@ const themeColorsSchema = z.object({
   surfaceSecondary: hexOrEmpty.optional(),
   surfaceElevated: hexOrEmpty.optional(),
   border: hexOrEmpty.optional(),
+  productNameColor: hexOrEmpty.optional(),
+  productNameSize: productFontSize.optional(),
+  productDescriptionColor: hexOrEmpty.optional(),
+  productDescriptionSize: productFontSize.optional(),
+  productPriceColor: hexOrEmpty.optional(),
+  productPriceSize: productFontSize.optional(),
 });
 
 export const storeSettingsSchema = z.object({

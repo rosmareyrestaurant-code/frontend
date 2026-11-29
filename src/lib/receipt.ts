@@ -6,6 +6,13 @@ import {
   PRINT_UNCONFIRMED_MESSAGE,
 } from "@/lib/print-queue";
 
+/** عرض الورقة المطلوب ضبطه في تعريف Windows؛ العرض القابل للطباعة الفعلي يتحدد من التعريف. */
+const PRINT_PAGE_WIDTH_MM = 80;
+/** هامش صفحة محسوب يُضاف لارتفاع @page مرة واحدة لأعلى ومرة لأسفل. */
+const PRINT_PAGE_MARGIN_MM = 2;
+/** عرض منطقة المحتوى الذي يُقاس عليه التخطيط (80mm - 2mm - 2mm). */
+const PRINT_CONTENT_WIDTH_MM = PRINT_PAGE_WIDTH_MM - PRINT_PAGE_MARGIN_MM * 2;
+
 function escapeHtml(value: string): string {
   return value
     .replace(/&/g, "&amp;")
@@ -176,8 +183,8 @@ function cashierCopy(order: AdminOrder): string {
 /**
  * نسختان داخل مستند طباعة واحد: وظيفة print() واحدة في iframe واحد،
  * وفاصل واضح بين المطبخ والكاشير بدون فاصل صفحات إجباري.
- * طول الصفحة يُقاس من المحتوى بعد التحميل، فلا يوجد طول ثابت 200mm ولا ورق فارغ.
- * الطابور وحالة الطلب ما اتغيروش.
+ * جذر واحد بيحتوي النسختين؛ الأب يقيسه بعد التحميل والخطوط ويحقن @page
+ * قبل print()، فلا يوجد طول ثابت 200mm ولا ورق فارغ. الطابور ما اتغيرش.
  */
 export function buildReceiptHtml(order: AdminOrder): string {
   return `<!doctype html>
@@ -189,86 +196,75 @@ export function buildReceiptHtml(order: AdminOrder): string {
   * { box-sizing: border-box; }
   html, body { margin: 0; padding: 0; background: #fff; color: #000; }
   body {
-    width: 76mm;
-    font-family: Tahoma, "Segoe UI", Arial, sans-serif;
-    font-size: 12px;
-    line-height: 1.35;
+    width: ${PRINT_CONTENT_WIDTH_MM}mm;
+    font-family: Tahoma, Arial, sans-serif;
+    font-size: 14px;
+    line-height: 1.5;
     color: #000;
     -webkit-print-color-adjust: exact;
     print-color-adjust: exact;
   }
+  /* جذر واحد بيحتوي النسختين؛ قياسه هو المصدر الوحيد لطول @page. */
+  .receipt-root { width: 100%; display: flow-root; }
   .copy { width: 100%; }
-  .copy + .copy { border-top: 2px solid #000; margin-top: 4mm; padding-top: 3mm; }
-  .brand { text-align: center; font-size: 18px; font-weight: 900; }
-  .copy-title {
-    text-align: center; font-size: 15px; font-weight: 900; margin-top: 1mm;
-    text-decoration: underline; text-underline-offset: 2px;
+  .copy + .copy {
+    border-top: 3px solid #000;
+    margin-top: 6mm;
+    padding-top: 5mm;
   }
-  .rule { border-top: 2px solid #000; margin: 2mm 0; }
+  .brand { text-align: center; font-size: 21px; font-weight: 900; line-height: 1.3; }
+  .copy-title {
+    text-align: center; font-size: 17px; font-weight: 900; line-height: 1.35;
+    margin-top: 1.5mm; text-decoration: underline; text-underline-offset: 3px;
+  }
+  .rule { border-top: 2px solid #000; margin: 3mm 0; }
   .kv {
     display: flex; justify-content: space-between; align-items: flex-start;
-    gap: 2mm; margin: 0.8mm 0;
+    gap: 2.5mm; margin: 1.6mm 0; line-height: 1.45;
   }
-  .label { flex: 0 0 auto; color: #000; font-size: 11px; font-weight: 400; }
+  .label { flex: 0 0 auto; color: #000; font-size: 13px; font-weight: 700; }
   .value {
-    flex: 1 1 auto; min-width: 0; color: #000; font-size: 12px; font-weight: 700;
-    text-align: left; word-break: break-word; overflow-wrap: anywhere;
+    flex: 1 1 auto; min-width: 0; color: #000; font-size: 14px; font-weight: 800;
+    line-height: 1.45; text-align: left; word-break: break-word; overflow-wrap: anywhere;
   }
   .num { direction: ltr; unicode-bidi: isolate; font-variant-numeric: tabular-nums; font-weight: 900; }
-  .order-num { font-size: 15px; }
+  .order-num { font-size: 17px; }
   .receipt-table { width: 100%; border-collapse: collapse; table-layout: fixed; }
   th {
-    font-size: 11px; font-weight: 900; color: #000; text-align: right;
-    padding: 0 0.5mm 1mm; border-bottom: 1.5px solid #000;
+    font-size: 13px; font-weight: 900; color: #000; text-align: right;
+    padding: 0 1mm 2mm; border-bottom: 2px solid #000; line-height: 1.35;
   }
   th.left { text-align: left; }
   td {
-    font-size: 11.5px; color: #000; padding: 1.2mm 0.5mm; vertical-align: top;
-    border-bottom: 1px solid #000; word-break: break-word; overflow-wrap: anywhere;
+    font-size: 14px; color: #000; padding: 2.2mm 1mm; vertical-align: top;
+    line-height: 1.5; border-bottom: 1.5px solid #000;
+    word-break: break-word; overflow-wrap: anywhere;
   }
-  td.qty { width: 10mm; font-size: 12px; font-weight: 900; text-align: center; }
+  td.qty { width: 12mm; font-size: 15px; font-weight: 900; text-align: center; }
   td.name { width: auto; }
-  .item-name { font-weight: 800; }
-  td.price { width: 14mm; text-align: left; font-variant-numeric: tabular-nums; }
-  td.amount { width: 16mm; text-align: left; font-weight: 900; font-variant-numeric: tabular-nums; }
-  .kitchen-table td.qty { width: 12mm; }
-  .small { font-size: 10.5px; color: #000; font-weight: 700; overflow-wrap: anywhere; }
-  .notes { border: 1.5px solid #000; padding: 1.5mm; margin-top: 2mm; }
-  .notes-title { font-size: 11px; font-weight: 900; }
-  .notes-text { font-size: 11.5px; font-weight: 700; overflow-wrap: anywhere; }
+  .item-name { font-weight: 900; }
+  td.price { width: 16mm; text-align: left; font-variant-numeric: tabular-nums; font-weight: 700; }
+  td.amount { width: 18mm; text-align: left; font-weight: 900; font-variant-numeric: tabular-nums; }
+  .kitchen-table td.qty { width: 14mm; }
+  .small { font-size: 13px; font-weight: 700; line-height: 1.45; margin-top: 1mm; overflow-wrap: anywhere; }
+  .notes { border: 2px solid #000; padding: 2mm; margin-top: 3mm; }
+  .notes-title { font-size: 13px; font-weight: 900; line-height: 1.4; }
+  .notes-text { font-size: 14px; font-weight: 800; line-height: 1.5; overflow-wrap: anywhere; }
   .total-row {
-    display: flex; justify-content: space-between; align-items: baseline; gap: 2mm;
-    border-top: 2px solid #000; margin-top: 2mm; padding-top: 1.5mm;
+    display: flex; justify-content: space-between; align-items: baseline; gap: 2.5mm;
+    border-top: 3px solid #000; margin-top: 3mm; padding-top: 2mm;
   }
-  .total-label { font-size: 13px; font-weight: 900; }
-  .total-value { font-size: 18px; font-weight: 900; font-variant-numeric: tabular-nums; }
-  .pay { font-weight: 800; }
+  .total-label { font-size: 15px; font-weight: 900; }
+  .total-value { font-size: 21px; font-weight: 900; font-variant-numeric: tabular-nums; line-height: 1.3; }
+  .pay { font-weight: 900; }
   .refvalue { direction: ltr; unicode-bidi: isolate; font-weight: 900; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 </style>
 </head>
 <body>
+<div class="receipt-root" id="receipt-root">
 ${kitchenCopy(order)}
 ${cashierCopy(order)}
-<script>
-  /* Chrome لا يحترم «80mm auto» في الطباعة؛ نضبط الطول من المحتوى قبل print() */
-  (function () {
-    function applyPageSize() {
-      if (document.getElementById("thermal-page-size")) return;
-      var heightPx = Math.max(
-        document.body.scrollHeight,
-        document.documentElement.scrollHeight,
-      );
-      /* 4mm هوامش @page فقط؛ لا يوجد طول ثابت ولا مساحة إجبارية */
-      var heightMm = Math.ceil((heightPx * 25.4) / 96) + 4;
-      var style = document.createElement("style");
-      style.id = "thermal-page-size";
-      style.textContent = "@page { size: 80mm " + heightMm + "mm; margin: 2mm; }";
-      document.head.appendChild(style);
-    }
-    if (document.readyState === "complete") applyPageSize();
-    else window.addEventListener("load", applyPageSize, { once: true });
-  })();
-</script>
+</div>
 </body>
 </html>`;
 }
@@ -304,17 +300,40 @@ const PRINT_AFTERPRINT_TIMEOUT_MS = 12_000;
 type PrintFrame = {
   win: Window;
   iframe: HTMLIFrameElement;
-  /** false يعني إن المستند ما اتجهزش في الوقت المناسب فما نطبعش */
-  ready: Promise<boolean>;
+  /**
+   * true فقط بعد اكتمال التحميل والخطوط وحقن @page من الأب.
+   * false يعني إن المستند ما اتجهزش في الوقت المناسب فما نطبعش.
+   */
+  ready: Promise<{ ok: boolean; heightMm?: number }>;
 };
+
+/**
+ * قياس جذر الإيصال كله (النسختان معاً). getBoundingClientRect يعطي ارتفاعاً
+ * كسرياً دقيقاً، وscrollHeight يحمي من تقريب المتصفح للأسفل. لا نستخدم
+ * documentElement.scrollHeight لأنه قد يقيس إطار الطباعة نفسه لا المحتوى.
+ * نضيف هامشَي @page + 0.5mm أمان ضد التقريب؛ لا يوجد ارتفاع ثابت ولا مساحة فارغة.
+ */
+function measureReceiptHeightMm(root: HTMLElement): number {
+  const heightPx = Math.max(
+    root.getBoundingClientRect().height,
+    root.scrollHeight,
+  );
+  return Math.ceil((heightPx * 25.4) / 96 + PRINT_PAGE_MARGIN_MM * 2 + 0.5);
+}
 
 function preparePrintFrame(order: AdminOrder): PrintFrame | null {
   if (typeof document === "undefined") return null;
 
   const iframe = document.createElement("iframe");
   iframe.setAttribute("aria-hidden", "true");
+  /*
+   * عرض الإطار = عرض منطقة المحتوى في @page. الإطار خارج الشاشة وشفاف،
+   * لكنه ليس display:none، عشان المتصفح يحسب التخطيط والارتفاع فعلياً.
+   */
   iframe.style.cssText =
-    "position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden;";
+    "position:fixed;left:-10000px;top:0;width:" +
+    PRINT_CONTENT_WIDTH_MM +
+    "mm;height:1px;border:0;opacity:0;pointer-events:none;";
   document.body.appendChild(iframe);
 
   const win = iframe.contentWindow;
@@ -324,26 +343,64 @@ function preparePrintFrame(order: AdminOrder): PrintFrame | null {
     return null;
   }
 
-  let readyTimer: number | null = null;
-  let markReady: (ready: boolean) => void = () => {};
-  const ready = new Promise<boolean>((resolve) => {
-    markReady = (isReady) => {
-      if (readyTimer !== null) clearTimeout(readyTimer);
-      readyTimer = null;
-      resolve(isReady);
+  let markReady: (state: { ok: boolean; heightMm?: number }) => void = () => {};
+  let readyTimer: number | undefined;
+  const ready = new Promise<{ ok: boolean; heightMm?: number }>((resolve) => {
+    markReady = (state) => {
+      if (readyTimer !== undefined) {
+        window.clearTimeout(readyTimer);
+        readyTimer = undefined;
+      }
+      resolve(state);
     };
-    readyTimer = window.setTimeout(
-      () => markReady(false),
-      PRINT_FRAME_READY_TIMEOUT_MS,
-    );
   });
+  readyTimer = window.setTimeout(
+    () => markReady({ ok: false }),
+    PRINT_FRAME_READY_TIMEOUT_MS,
+  );
 
-  // لازم نستنى تحميل المستند (ومعاه ضبط @page من رأس المحتوى) قبل print().
-  win.addEventListener("load", () => markReady(true), { once: true });
+  let started = false;
+  const finish = async () => {
+    if (started) return;
+    started = true;
+    try {
+      // finish() يُستدعى إما من حدث load أو بعد doc.close() مع readyState complete.
+      // لا ننتظر load ثانياً؛ ولا نقيس قبل ما الخطوط (Tahoma/Arial) تستقر.
+      if (doc.fonts?.ready) await doc.fonts.ready;
+
+      const root = doc.getElementById("receipt-root");
+      if (!root) {
+        markReady({ ok: false });
+        return;
+      }
+      const heightMm = measureReceiptHeightMm(root as HTMLElement);
+      const style = doc.createElement("style");
+      style.id = "thermal-page-size";
+      style.textContent =
+        "@page { size: " +
+        PRINT_PAGE_WIDTH_MM +
+        "mm " +
+        heightMm +
+        "mm; margin: " +
+        PRINT_PAGE_MARGIN_MM +
+        "mm; }";
+      // الحقن هنا في الأب قبل print()، مش داخل سكربت المستند اللي قد يتأخر.
+      doc.head.appendChild(style);
+      markReady({ ok: true, heightMm });
+    } catch {
+      markReady({ ok: false });
+    }
+  };
+
+  win.addEventListener("load", () => void finish(), { once: true });
   doc.open();
   doc.write(buildReceiptHtml(order));
   doc.close();
-  if (doc.readyState === "complete") markReady(true);
+  /*
+   * في بعض المتصفحات readyState يبقى complete مباشرة بعد doc.close() قبل
+   * حدث load. لا نفترض هنا إن المقاس اتحقن؛ finish() هو اللي يحقنه بنفسه.
+   */
+  if (doc.readyState === "complete") void finish();
 
   return { win, iframe, ready };
 }
@@ -383,6 +440,8 @@ export function printReceiptInFrame(
   return new Promise<PrintOutcome>((resolve) => {
     let settled = false;
     let printStarted = false;
+    /** afterprint وصل فعلاً — حتى لو حصل قبل رجوع print() نفسه */
+    let afterPrintReceived = false;
     let watchdog: number | null = null;
     let afterPrintHandler: (() => void) | null = null;
     let onAbort: (() => void) | null = null;
@@ -427,6 +486,7 @@ export function printReceiptInFrame(
     afterPrintHandler = () => {
       // أي afterprint قبل print() ليس إشارة لطباعة هذه المحاولة.
       if (!printStarted || settled) return;
+      afterPrintReceived = true;
       try {
         signals.onAfterPrint?.();
       } catch {
@@ -436,9 +496,9 @@ export function printReceiptInFrame(
     };
     win.addEventListener("afterprint", afterPrintHandler);
 
-    void ready.then((isReady) => {
+    void ready.then(({ ok }) => {
       if (settled || signals.signal?.aborted) return;
-      if (!isReady) {
+      if (!ok) {
         settle({
           status: "failed",
           error: "لم يكتمل تجهيز الإيصال قبل إرساله للطابعة",
@@ -447,20 +507,29 @@ export function printReceiptInFrame(
       }
       try {
         win.focus();
-        // الإشارة تُرسل بعد عودة print() فعلياً، لا أثناء تجهيز الإطار.
+        /*
+         * الترتيب الآمن: المحاولة تُعلَن «بدأت» ويُبلَّغ الطابور قبل print().
+         * أي pagehide أو afterprint يحدث أثناء print() يجد phase = printing،
+         * فلا يُسجَّل failed رغم أن أمر الطباعة أُرسل بالفعل.
+         */
         printStarted = true;
-        win.print();
         try {
           signals.onPrintStarted?.();
         } catch {
-          /* إشارة الواجهة لا تُلغي نتيجة الطباعة */
+          /* إشارة الواجهة لا تُلغي الطباعة ولا تغيّر نتيجتها */
         }
+        win.print();
       } catch {
+        /*
+         * استثناء متزامن من print() = فشل في إرسال الأمر، بس لو afterprint
+         * ما كان وصلش قبل الاستثناء. لو وصل، نتيجة printed لها الأولوية.
+         */
+        if (settled || afterPrintReceived) return;
         printStarted = false;
         settle({ status: "failed", error: "المتصفح رفض أمر الطباعة" });
         return;
       }
-      if (!settled) {
+      if (!settled && !afterPrintReceived) {
         watchdog = window.setTimeout(
           () =>
             settle({

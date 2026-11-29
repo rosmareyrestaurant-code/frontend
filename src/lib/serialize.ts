@@ -25,7 +25,11 @@ import type {
 } from "@/types/admin";
 import type { DeliveryZone } from "@/types/delivery";
 import type { PublicOrder, OrderItemSnapshot, CustomerInfo } from "@/types";
-import { DEFAULT_THEME, isHexColor } from "@/lib/theme";
+import {
+  DEFAULT_THEME,
+  isHexColor,
+  normalizeProductFontSize,
+} from "@/lib/theme";
 
 /* ─── أشكال الـ lean docs (تطابق المخططات) ───────────────────────── */
 interface ProductLean {
@@ -191,6 +195,12 @@ interface SettingsLean {
     surfaceSecondary?: string;
     surfaceElevated?: string;
     border?: string;
+    productNameColor?: string;
+    productNameSize?: number | string;
+    productDescriptionColor?: string;
+    productDescriptionSize?: number | string;
+    productPriceColor?: string;
+    productPriceSize?: number | string;
   } | null;
   currency: string;
   deliveryFee: number;
@@ -547,6 +557,21 @@ export function toStoreSettings(doc: SettingsLean): StoreSettings {
       surfaceSecondary: themeHexOrAuto(doc.theme?.surfaceSecondary),
       surfaceElevated: themeHexOrAuto(doc.theme?.surfaceElevated),
       border: themeHexOrAuto(doc.theme?.border),
+      productNameColor: themeHexOrAuto(doc.theme?.productNameColor),
+      productNameSize: normalizeProductFontSize(
+        doc.theme?.productNameSize,
+        DEFAULT_THEME.productNameSize,
+      ),
+      productDescriptionColor: themeHexOrAuto(doc.theme?.productDescriptionColor),
+      productDescriptionSize: normalizeProductFontSize(
+        doc.theme?.productDescriptionSize,
+        DEFAULT_THEME.productDescriptionSize,
+      ),
+      productPriceColor: themeHexOrAuto(doc.theme?.productPriceColor),
+      productPriceSize: normalizeProductFontSize(
+        doc.theme?.productPriceSize,
+        DEFAULT_THEME.productPriceSize,
+      ),
     },
     currency: doc.currency,
     deliveryFee: doc.deliveryFee,

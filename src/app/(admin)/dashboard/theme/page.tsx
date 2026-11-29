@@ -13,6 +13,7 @@ import {
   Loader2,
 } from "lucide-react";
 import { ColorField } from "@/components/admin/theme/ColorField";
+import { ProductTextFields } from "@/components/admin/theme/ProductTextFields";
 import { ThemePreview, type PreviewTicker } from "@/components/admin/theme/ThemePreview";
 import { ConfirmDialog } from "@/components/admin/shared/ConfirmDialog";
 import { useToast } from "@/components/admin/shared/Toast";
@@ -41,6 +42,12 @@ function parseTheme(raw: Partial<ThemeColors> | undefined | null): DraftTheme {
     surfaceSecondary: raw?.surfaceSecondary ?? "",
     surfaceElevated: raw?.surfaceElevated ?? "",
     border: raw?.border ?? "",
+    productNameColor: raw?.productNameColor ?? "",
+    productNameSize: raw?.productNameSize ?? DEFAULT_THEME.productNameSize,
+    productDescriptionColor: raw?.productDescriptionColor ?? "",
+    productDescriptionSize: raw?.productDescriptionSize ?? DEFAULT_THEME.productDescriptionSize,
+    productPriceColor: raw?.productPriceColor ?? "",
+    productPriceSize: raw?.productPriceSize ?? DEFAULT_THEME.productPriceSize,
   };
 }
 
@@ -317,6 +324,15 @@ export default function ThemePage() {
               </div>
             )}
           </section>
+
+          <ProductTextFields
+            value={theme}
+            tokens={tokens}
+            onChange={(patch) => setTheme((prev) => ({ ...prev, ...patch }))}
+            onSave={requestSave}
+            saving={saving}
+            dirty={dirty}
+          />
 
           <section className="rounded-[18px] border border-[var(--color-border)] bg-[var(--color-surface)] p-4">
             <div className="mb-3 flex items-center justify-between gap-2">

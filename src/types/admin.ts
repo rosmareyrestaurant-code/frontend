@@ -298,6 +298,13 @@ export interface StoreSettings {
     surfaceSecondary?: string;
     surfaceElevated?: string;
     border?: string;
+    /** تنسيق نصوص بيانات المنتج — ألوان HEX أو فاضي للاشتقاق التلقائي */
+    productNameColor?: string;
+    productNameSize?: number;
+    productDescriptionColor?: string;
+    productDescriptionSize?: number;
+    productPriceColor?: string;
+    productPriceSize?: number;
   };
   currency: string;
   deliveryFee?: number;

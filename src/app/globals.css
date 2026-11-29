@@ -67,6 +67,28 @@
   /* توافق مع أسماء المتغيرات القديمة */
   --background: var(--color-page-background);
   --foreground: var(--color-text-primary);
+
+  /* نصوص بيانات المنتج — تُستبدل من إعدادات «تنسيق نصوص المنتجات» */
+  --product-name-color: var(--color-text-primary);
+  --product-name-size: 13px;
+  --product-description-color: var(--color-text-muted);
+  --product-description-size: 11px;
+  --product-price-color: var(--color-text-primary);
+  --product-price-size: 17px;
+}
+
+/* تُطبَّق على عنوان/وصف/سعر بيانات المنتج فقط — لا تؤثر على أي نص آخر */
+.product-text-name {
+  color: var(--product-name-color);
+  font-size: var(--product-name-size);
+}
+.product-text-description {
+  color: var(--product-description-color);
+  font-size: var(--product-description-size);
+}
+.product-text-price {
+  color: var(--product-price-color);
+  font-size: var(--product-price-size);
 }
 
 /* حالات الطلبات: نفس الألوان الدلالية مع خلفيات مشتقة من لون السطح */

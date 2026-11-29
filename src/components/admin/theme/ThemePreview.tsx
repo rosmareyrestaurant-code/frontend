@@ -103,8 +103,11 @@ export function ThemePreview({ tokens, ticker }: ThemePreviewProps) {
           <div className="overflow-hidden rounded-[14px] border border-[var(--color-border)] bg-[var(--color-surface)]">
             <div className="h-16 bg-[var(--color-primary-soft)]" />
             <div className="space-y-1.5 p-3">
-              <p className="text-[11px] font-black text-[var(--color-text-primary)]">بيتزا مارجريتا</p>
-              <p className="text-[10px] text-[var(--color-text-muted)]">50 – 120 ج.م</p>
+              <p className="product-text-name font-black leading-snug">بيتزا مارجريتا</p>
+              <p className="product-text-description font-medium leading-relaxed">
+                طماطم طازجة وجبنة موزاريلا
+              </p>
+              <p className="product-text-price font-black leading-none">50 – 120 ج.م</p>
               <span className="inline-block rounded-full bg-[var(--color-primary)] px-3 py-1 text-[9.5px] font-bold text-[var(--color-on-primary)]">
                 اطلب الآن
               </span>

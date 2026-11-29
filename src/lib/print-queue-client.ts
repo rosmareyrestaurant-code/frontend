@@ -198,11 +198,15 @@ export async function printOrderFromQueue(
     const outcome = await printReceiptInFrame(order, {
       signal: abortController.signal,
       onPrintStarted: () => {
-        // لا ترفع الإشارة إلا بعد عودة print() فعلياً.
+        /*
+         * تُستدعى من receipt قبل win.print()، عشان أي pagehide/afterprint
+         * أثناء الطباعة يشوف المرحلة printing بدل preparing.
+         */
         if (phase === "preparing") phase = "printing";
       },
       onAfterPrint: () => {
-        if (phase !== "printing") return;
+        // printed يعني إرسال النتيجة بدأ بالفعل — finalize زي ما هو idempotent.
+        if (phase !== "printing" && phase !== "printed") return;
         phase = "printed";
         // يبدأ الإرسال فوراً؛ أي pagehide لاحق يجد الحجز مُنهىً بالفعل.
         void finalize("printed");

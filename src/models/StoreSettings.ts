@@ -23,7 +23,7 @@ const galleryImageSchema = new Schema(
 
 /**
  * ألوان الهوية: الأساسية إلزامية، والإعدادات المتقدمة اختيارية (فاضية = تُشتق تلقائياً).
- * كل القيم HEX فقط — أي قيمة تانية بترفضها الـ validation.
+ * الألوان HEX فقط، وأحجام نصوص المنتجات أرقام بالـ px داخل حدود آمنة.
  */
 const themeSchema = new Schema(
   {
@@ -39,6 +39,28 @@ const themeSchema = new Schema(
     surfaceSecondary: { type: String, default: "" },
     surfaceElevated: { type: String, default: "" },
     border: { type: String, default: "" },
+    // تنسيق نصوص بيانات المنتج — اللون الفاضي = اشتقاق من الهوية الحالية
+    productNameColor: { type: String, default: DEFAULT_THEME.productNameColor },
+    productNameSize: {
+      type: Number,
+      default: DEFAULT_THEME.productNameSize,
+      min: 10,
+      max: 28,
+    },
+    productDescriptionColor: { type: String, default: DEFAULT_THEME.productDescriptionColor },
+    productDescriptionSize: {
+      type: Number,
+      default: DEFAULT_THEME.productDescriptionSize,
+      min: 10,
+      max: 28,
+    },
+    productPriceColor: { type: String, default: DEFAULT_THEME.productPriceColor },
+    productPriceSize: {
+      type: Number,
+      default: DEFAULT_THEME.productPriceSize,
+      min: 10,
+      max: 28,
+    },
   },
   { _id: false },
 );

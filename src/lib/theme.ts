@@ -16,6 +16,28 @@ export interface ThemeColors {
   surfaceSecondary?: string;
   surfaceElevated?: string;
   border?: string;
+  /** نصوص بيانات المنتج — اللون الفاضي معناه «اتبع لون الهوية الحالي» */
+  productNameColor?: string;
+  productNameSize?: number;
+  productDescriptionColor?: string;
+  productDescriptionSize?: number;
+  productPriceColor?: string;
+  productPriceSize?: number;
+}
+
+export const PRODUCT_FONT_SIZE_MIN = 10;
+export const PRODUCT_FONT_SIZE_MAX = 28;
+
+/** أي قيمة قديمة أو غير صحيحة ترجع للافتراضي بدل ما تكسر العرض */
+export function normalizeProductFontSize(value: unknown, fallback: number): number {
+  const size =
+    typeof value === "number"
+      ? value
+      : typeof value === "string" && value.trim() !== ""
+        ? Number(value)
+        : NaN;
+  if (!Number.isFinite(size)) return fallback;
+  return Math.min(PRODUCT_FONT_SIZE_MAX, Math.max(PRODUCT_FONT_SIZE_MIN, Math.round(size)));
 }
 
 export const DEFAULT_THEME: Required<ThemeColors> = {
@@ -30,6 +52,12 @@ export const DEFAULT_THEME: Required<ThemeColors> = {
   surfaceSecondary: "",
   surfaceElevated: "",
   border: "",
+  productNameColor: "",
+  productNameSize: 13,
+  productDescriptionColor: "",
+  productDescriptionSize: 11,
+  productPriceColor: "",
+  productPriceSize: 17,
 };
 
 export const THEME_HEX_REGEX = /^#[0-9a-fA-F]{6}$/;
@@ -179,6 +207,12 @@ export interface ThemeTokens {
   controlHover: string;
   closeIcon: string;
   closeIconHover: string;
+  productNameColor: string;
+  productNameSize: number;
+  productDescriptionColor: string;
+  productDescriptionSize: number;
+  productPriceColor: string;
+  productPriceSize: number;
 }
 
 export function resolveTheme(input?: Partial<ThemeColors> | null): ThemeTokens {
@@ -254,6 +288,24 @@ export function resolveTheme(input?: Partial<ThemeColors> | null): ThemeTokens {
     controlHover: mix(primary, background, 0.85),
     closeIcon: "#6B7264",
     closeIconHover: "#333B2E",
+    productNameColor:
+      theme.productNameColor && isHexColor(theme.productNameColor)
+        ? theme.productNameColor
+        : textPrimary,
+    productNameSize: normalizeProductFontSize(theme.productNameSize, DEFAULT_THEME.productNameSize),
+    productDescriptionColor:
+      theme.productDescriptionColor && isHexColor(theme.productDescriptionColor)
+        ? theme.productDescriptionColor
+        : textMuted,
+    productDescriptionSize: normalizeProductFontSize(
+      theme.productDescriptionSize,
+      DEFAULT_THEME.productDescriptionSize,
+    ),
+    productPriceColor:
+      theme.productPriceColor && isHexColor(theme.productPriceColor)
+        ? theme.productPriceColor
+        : textPrimary,
+    productPriceSize: normalizeProductFontSize(theme.productPriceSize, DEFAULT_THEME.productPriceSize),
   };
 }
 
@@ -310,6 +362,13 @@ export function themeCssVariables(tokens: ThemeTokens): Record<string, string> {
     "--color-surface-card": tokens.surfaceElevated,
     "--color-text-muted-legacy": tokens.textMuted,
     "--color-border-legacy": tokens.border,
+    /* نصوص بيانات المنتج فقط — لا تستخدم في أي نص آخر */
+    "--product-name-color": tokens.productNameColor,
+    "--product-name-size": `${tokens.productNameSize}px`,
+    "--product-description-color": tokens.productDescriptionColor,
+    "--product-description-size": `${tokens.productDescriptionSize}px`,
+    "--product-price-color": tokens.productPriceColor,
+    "--product-price-size": `${tokens.productPriceSize}px`,
   };
 }
 
