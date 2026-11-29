@@ -15,16 +15,34 @@ interface ProductModalInnerProps {
 }
 
 function ProductModalInner({ product: baseProduct, onClose }: ProductModalInnerProps) {
-  const product = baseProduct;
+  const [liveProduct, setLiveProduct] = useState<Product>(baseProduct);
+  const product = liveProduct;
   const { addToCart, toggleFavorite, isFavorite, validateCoupon } = useShop();
   const { showStoreToast, showMessage } = useStoreToast();
+
+  // مزامنة بيانات المنتج عند فتح الموديل عشان أي تعديل من الداشبورد (اسم/وصف/سعر/تصنيف/أحجام) يظهر فورًا
+  useEffect(() => {
+    let alive = true;
+    fetch(`/api/products/${encodeURIComponent(baseProduct.id)}`, { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((json) => {
+        const p = (json?.data?.product ?? json?.data ?? json?.product ?? null) as Product | null;
+        if (alive && p && typeof p.id === "string") {
+          setLiveProduct(p);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [baseProduct.id]);
 
   const defaultSize: ProductSize | null =
     product.sizes?.find((s) => s.isDefault) ?? product.sizes?.[0] ?? null;
 
   const [selectedSize, setSelectedSize] = useState<ProductSize | null>(defaultSize);
 
-  // لما بيانات الكتالوج المرفوعة تتحمل، حدّث الحجم المختار للأحجام الجديدة
+  // لما بيانات المنتج تتحدث، حدّث الحجم المختار مع الحفاظ على الاختيار الحالي إن أمكن
   useEffect(() => {
     const sizes = product.sizes ?? [];
     queueMicrotask(() => {

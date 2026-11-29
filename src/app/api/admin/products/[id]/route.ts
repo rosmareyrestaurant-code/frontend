@@ -1,6 +1,7 @@
 import { NextRequest } from "next/server";
 import { connectToDatabase } from "@/lib/mongodb";
 import { ProductModel } from "@/models/Product";
+import { CategoryModel } from "@/models/Category";
 import {
   success,
   notFound,
@@ -50,9 +51,17 @@ export async function PATCH(
       return badRequest(parsed.error.issues[0]?.message ?? "بيانات غير صحيحة");
 
     await connectToDatabase();
+    const patch = { ...parsed.data } as Record<string, unknown>;
+    if (typeof patch.category === "string" && patch.category) {
+      const cat = await CategoryModel.findOne({ slug: patch.category }).select("nameAr nameEn").lean();
+      if (cat) {
+        patch.categoryNameAr = cat.nameAr || "";
+        patch.categoryNameEn = cat.nameEn || "";
+      }
+    }
     const updated = await ProductModel.findByIdAndUpdate(
       id,
-      { $set: parsed.data },
+      { $set: patch },
       { new: true },
     ).lean();
     if (!updated) return notFound("المنتج غير موجود");

@@ -45,7 +45,7 @@ const newSize = (): AdminProductSize => ({
 export default function ProductsPage() {
   const { showToast } = useToast();
   const [products, setProducts] = useState<AdminProduct[]>([]);
-  const [categories, setCategories] = useState<{ slug: string; nameAr: string }[]>([]);
+  const [categories, setCategories] = useState<{ slug: string; nameAr: string; nameEn?: string }[]>([]);
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -101,7 +101,7 @@ export default function ProductsPage() {
   useEffect(() => {
     if (USE_MOCK) return;
     fetch("/api/admin/categories?limit=50").then(r => r.json()).then(d => {
-      if (d.success) setCategories(d.data.map((c: { slug: string; nameAr: string }) => ({ slug: c.slug, nameAr: c.nameAr })));
+      if (d.success) setCategories(d.data.map((c: { slug: string; nameAr: string; nameEn?: string }) => ({ slug: c.slug, nameAr: c.nameAr, nameEn: c.nameEn })));
     }).catch(() => {});
   }, []);
 
@@ -165,7 +165,15 @@ export default function ProductsPage() {
     }
     setSaving(true);
     try {
-      const payload = { ...form, price, cardPrice, sizes: sizes.length ? sizes : undefined };
+      const selectedCat = categories.find(c => c.slug === form.category);
+      const payload = {
+        ...form,
+        price,
+        cardPrice,
+        categoryNameAr: selectedCat?.nameAr ?? form.categoryNameAr,
+        categoryNameEn: selectedCat?.nameEn ?? form.categoryNameEn,
+        sizes: sizes.length ? sizes : undefined,
+      };
       const url = editProduct ? `/api/admin/products/${editProduct.id}` : "/api/admin/products";
       const method = editProduct ? "PATCH" : "POST";
       const res = await fetch(url, { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
@@ -481,7 +489,7 @@ export default function ProductsPage() {
                           </div>
                         </div>
                       </td>
-                      <td className="px-5 py-3 text-[12px] font-medium text-[var(--color-text-secondary)]">{p.categoryNameAr || catName(p.category)}</td>
+                      <td className="px-5 py-3 text-[12px] font-medium text-[var(--color-text-secondary)]">{catName(p.category) !== p.category ? catName(p.category) : (p.categoryNameAr || p.category)}</td>
                       <td className="px-5 py-3">
                         <p className="text-[13px] font-black text-[var(--color-text-primary)]">{p.price} ج.م</p>
                         {p.originalPrice && <p className="text-[11px] text-[var(--color-text-muted)] line-through">{p.originalPrice} ج.م</p>}
@@ -541,7 +549,11 @@ export default function ProductsPage() {
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-1.5">
               <label className="text-xs font-bold text-[var(--color-text-muted)]">التصنيف</label>
-              <select value={form.category} onChange={e => setForm(p => ({ ...p, category: e.target.value }))}
+              <select value={form.category} onChange={e => {
+                const slug = e.target.value;
+                const cat = categories.find(c => c.slug === slug);
+                setForm(p => ({ ...p, category: slug, categoryNameAr: cat?.nameAr ?? p.categoryNameAr, categoryNameEn: cat?.nameEn ?? p.categoryNameEn }));
+              }}
                 className="w-full rounded-[12px] border border-[var(--color-control-border)] bg-[var(--color-surface-soft)] px-4 py-2.5 text-[13px] text-[var(--color-text-primary)] focus:border-[var(--color-primary-border)] focus:outline-none focus:ring-2 focus:ring-[var(--color-primary-border)]/20">
                 {categories.map(c => <option key={c.slug} value={c.slug}>{c.nameAr}</option>)}
                 {!categories.length && <option value="pizza">بيتزا</option>}

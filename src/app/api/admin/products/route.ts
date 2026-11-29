@@ -1,6 +1,7 @@
 import { NextRequest } from "next/server";
 import { connectToDatabase } from "@/lib/mongodb";
 import { ProductModel } from "@/models/Product";
+import { CategoryModel } from "@/models/Category";
 import {
   success,
   badRequest,
@@ -74,7 +75,15 @@ export async function POST(req: NextRequest) {
       return badRequest(parsed.error.issues[0]?.message ?? "بيانات غير صحيحة");
 
     await connectToDatabase();
-    const product = await ProductModel.create(parsed.data);
+    const payload = { ...parsed.data } as Record<string, unknown>;
+    if (typeof payload.category === "string" && payload.category) {
+      const cat = await CategoryModel.findOne({ slug: payload.category }).select("nameAr nameEn").lean();
+      if (cat) {
+        payload.categoryNameAr = cat.nameAr || "";
+        payload.categoryNameEn = cat.nameEn || "";
+      }
+    }
+    const product = await ProductModel.create(payload);
     revalidateStorefront();
     return success(
       toAdminProduct(product.toObject() as Parameters<typeof toAdminProduct>[0]),
