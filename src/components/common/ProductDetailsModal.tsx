@@ -288,15 +288,15 @@ function ProductModalInner({ product: baseProduct, onClose }: ProductModalInnerP
               <div className="flex items-start justify-between gap-3">
                 <h3
                   id="product-modal-title"
-                  className="text-lg sm:text-xl font-black text-white leading-tight"
+                  className="product-text-name font-black leading-tight"
                 >
                   {product.name}
                 </h3>
 
                 {/* السعر — يتغير حسب الحجم المختار */}
                 <div className="flex flex-col items-end shrink-0">
-                  <div className="flex items-baseline gap-1 text-[var(--color-primary)] font-black text-xl sm:text-2xl">
-                    <span>{effectivePrice}</span>
+                  <div className="flex items-baseline gap-1">
+                    <span className="product-text-price font-black leading-none">{effectivePrice}</span>
                     <span className="text-xs text-[var(--color-text-muted)]">ج.م</span>
                   </div>
                   {effectiveOriginalPrice && effectiveOriginalPrice > effectivePrice && (
@@ -308,7 +308,7 @@ function ProductModalInner({ product: baseProduct, onClose }: ProductModalInnerP
               </div>
 
               {/* الوصف */}
-              <p className="text-xs sm:text-sm text-[var(--color-text-muted)] leading-relaxed">
+              <p className="product-text-description leading-relaxed">
                 {product.description ||
                   "وجبة شهية ومميزة محضرة طازجة يومياً بأجود المكونات والتوابل الخاصة من مطعم روزماري لإرضاء ذوقك الرفيع."}
               </p>
