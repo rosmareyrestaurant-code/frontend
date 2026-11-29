@@ -21,6 +21,22 @@ const galleryImageSchema = new Schema(
   { _id: false },
 );
 
+const aboutFeatureSchema = new Schema(
+  { icon: { type: String, default: "leaf" }, text: { type: String, default: "" } },
+  { _id: false },
+);
+
+const aboutSchema = new Schema(
+  {
+    pageTitle: { type: String, default: "من نحن" },
+    pageSubtitle: { type: String, default: "قصة روزماري .. نكهة مختلفة" },
+    storyTitle: { type: String, default: "حكايتنا تبدأ\nمن هنا" },
+    description: { type: String, default: "" },
+    features: { type: [aboutFeatureSchema], default: [] },
+  },
+  { _id: false },
+);
+
 /**
  * ألوان الهوية: الأساسية إلزامية، والإعدادات المتقدمة اختيارية (فاضية = تُشتق تلقائياً).
  * الألوان HEX فقط، وأحجام نصوص المنتجات أرقام بالـ px داخل حدود آمنة.
@@ -93,6 +109,7 @@ const storeSettingsSchema = new Schema(
     workingHours: [workingHourSchema],
     socialLinks: socialLinksSchema,
     galleryImages: [galleryImageSchema],
+    about: { type: aboutSchema, default: () => ({}) },
   },
   { timestamps: true },
 );

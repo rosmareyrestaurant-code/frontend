@@ -39,6 +39,13 @@ export async function GET(_req: NextRequest) {
         workingHours: [],
         socialLinks: { facebook: "", instagram: "", tiktok: "", whatsapp: "" },
         galleryImages: [],
+        about: {
+          pageTitle: "من نحن",
+          pageSubtitle: "قصة روزماري .. نكهة مختلفة",
+          storyTitle: "حكايتنا تبدأ\nمن هنا",
+          description: "",
+          features: [],
+        },
       });
     }
     return success(toPublicSettings(settings as Parameters<typeof toPublicSettings>[0]));

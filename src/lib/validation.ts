@@ -394,6 +394,19 @@ const galleryImageSchema = z.object({
   alt: z.string().trim().optional().default(""),
 });
 
+const aboutFeatureSchema = z.object({
+  icon: z.string().trim().max(40).optional().default("leaf"),
+  text: z.string().trim().max(120).optional().default(""),
+});
+
+const aboutSchema = z.object({
+  pageTitle: z.string().trim().max(80).optional(),
+  pageSubtitle: z.string().trim().max(160).optional(),
+  storyTitle: z.string().trim().max(120).optional(),
+  description: z.string().trim().max(4000).optional(),
+  features: z.array(aboutFeatureSchema).max(12).optional(),
+});
+
 /** لون HEX فقط — الفاضي معناه «اترك القيمة المشتقة تلقائياً» (للإعدادات المتقدمة) */
 const HEX_COLOR = /^#[0-9a-fA-F]{6}$/;
 const hexOrEmpty = z
@@ -461,4 +474,5 @@ export const storeSettingsSchema = z.object({
   workingHours: z.array(workingHourSchema).optional(),
   socialLinks: socialLinksSchema.optional(),
   galleryImages: z.array(galleryImageSchema).optional(),
+  about: aboutSchema.optional(),
 });

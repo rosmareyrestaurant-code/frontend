@@ -4,7 +4,7 @@ import { useState, useEffect, useMemo } from "react";
 import {
   Store, Clock, Share2, Settings, Save, ShieldCheck, KeyRound, Mail,
   Eye, EyeOff, HelpCircle, AlertCircle, Truck, CreditCard, Power, ChevronDown,
-  Megaphone,
+  Megaphone, Info, Plus, Trash2, ImageIcon, Leaf, ChefHat, Bike, Star, Heart, Award, Flame, UtensilsCrossed,
 } from "lucide-react";
 import ImageUpload from "@/components/admin/shared/ImageUpload";
 import { useToast } from "@/components/admin/shared/Toast";
@@ -17,13 +17,14 @@ import { DEFAULT_STORE_SETTINGS } from "@/data/admin/settings";
 
 const USE_MOCK = false; // الموك معطّل — الواجهة متصلة بالـ API
 
-type Tab = "basic" | "ticker" | "hours" | "social" | "general" | "account";
+type Tab = "basic" | "ticker" | "hours" | "social" | "general" | "about" | "account";
 const TABS: { id: Tab; label: string; icon: React.ElementType }[] = [
   { id: "basic",   label: "المعلومات الأساسية", icon: Store    },
   { id: "ticker",  label: "الشريط العلوي",      icon: Megaphone },
   { id: "hours",   label: "أوقات العمل",        icon: Clock    },
   { id: "social",  label: "روابط التواصل",      icon: Share2   },
   { id: "general", label: "إعدادات عامة",       icon: Settings },
+  { id: "about",   label: "من نحن",            icon: Info     },
   { id: "account", label: "حساب الأدمن",        icon: ShieldCheck },
 ];
 
@@ -37,6 +38,13 @@ const DEFAULTS: StoreSettings = {
   workingHours: ["الأحد","الاثنين","الثلاثاء","الأربعاء","الخميس","الجمعة","السبت"].map(day => ({ day, isOpen: true, openTime: "10:00", closeTime: "00:00" })),
   socialLinks: { facebook: "", instagram: "", tiktok: "", whatsapp: "" },
   galleryImages: [],
+  about: {
+    pageTitle: "من نحن",
+    pageSubtitle: "قصة روزماري .. نكهة مختلفة",
+    storyTitle: "حكايتنا تبدأ\nمن هنا",
+    description: "",
+    features: [],
+  },
 };
 
 const fieldClass =
@@ -206,6 +214,42 @@ export default function SettingsPage() {
     setSettings(prev => ({ ...prev, socialLinks: { ...prev.socialLinks, [key]: value } }));
   const updateHour = (idx: number, field: string, value: string | boolean) =>
     setSettings(prev => ({ ...prev, workingHours: prev.workingHours.map((h, i) => i === idx ? { ...h, [field]: value } : h) }));
+
+  const ABOUT_ICON_OPTIONS = [
+    { key: "leaf", label: "طازج", Icon: Leaf },
+    { key: "chef", label: "شيف", Icon: ChefHat },
+    { key: "bike", label: "توصيل", Icon: Bike },
+    { key: "star", label: "نجمة", Icon: Star },
+    { key: "heart", label: "قلب", Icon: Heart },
+    { key: "award", label: "جودة", Icon: Award },
+    { key: "flame", label: "ساخن", Icon: Flame },
+    { key: "utensils", label: "أكلات", Icon: UtensilsCrossed },
+    { key: "clock", label: "وقت", Icon: Clock },
+    { key: "shield", label: "ثقة", Icon: ShieldCheck },
+  ] as const;
+
+  const updateAbout = <K extends keyof NonNullable<StoreSettings["about"]>>(key: K, value: NonNullable<StoreSettings["about"]>[K]) =>
+    setSettings(prev => ({ ...prev, about: { ...(prev.about ?? {}), [key]: value } }));
+  const updateAboutFeature = (idx: number, field: "icon" | "text", value: string) =>
+    setSettings(prev => {
+      const features = [...(prev.about?.features ?? [])];
+      features[idx] = { ...(features[idx] ?? { icon: "leaf", text: "" }), [field]: value };
+      return { ...prev, about: { ...(prev.about ?? {}), features } };
+    });
+  const addAboutFeature = () =>
+    setSettings(prev => ({ ...prev, about: { ...(prev.about ?? {}), features: [...(prev.about?.features ?? []), { icon: "leaf", text: "" }] } }));
+  const removeAboutFeature = (idx: number) =>
+    setSettings(prev => ({ ...prev, about: { ...(prev.about ?? {}), features: (prev.about?.features ?? []).filter((_, i) => i !== idx) } }));
+  const updateGalleryImage = (idx: number, field: "src" | "alt", value: string) =>
+    setSettings(prev => {
+      const galleryImages = [...(prev.galleryImages ?? [])];
+      galleryImages[idx] = { ...(galleryImages[idx] ?? { src: "", alt: "" }), [field]: value };
+      return { ...prev, galleryImages };
+    });
+  const addGalleryImage = () =>
+    setSettings(prev => ({ ...prev, galleryImages: [...(prev.galleryImages ?? []), { src: "", alt: "" }] }));
+  const removeGalleryImage = (idx: number) =>
+    setSettings(prev => ({ ...prev, galleryImages: (prev.galleryImages ?? []).filter((_, i) => i !== idx) }));
 
   const handleSave = async () => {
     if (!dirty) return;
@@ -441,6 +485,94 @@ export default function SettingsPage() {
                     <input type="checkbox" checked={settings.isStoreOpen} onChange={e => update("isStoreOpen", e.target.checked)} className="h-4 w-4 rounded accent-[var(--color-primary)]" />
                     <span className="text-[12.5px] font-bold text-[var(--color-text-primary)]">{settings.isStoreOpen ? "مفتوح" : "مغلق"}</span>
                   </label>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {activeTab === "about" && (
+            <div>
+              <SectionHeader icon={Info} title="صفحة من نحن" />
+              <div className="space-y-6 max-w-3xl">
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <InputField label="عنوان الصفحة" value={settings.about?.pageTitle ?? ""} onChange={v => updateAbout("pageTitle", v)} placeholder="من نحن" />
+                  <InputField label="العنوان الفرعي" value={settings.about?.pageSubtitle ?? ""} onChange={v => updateAbout("pageSubtitle", v)} placeholder="قصة روزماري .. نكهة مختلفة" />
+                </div>
+                <InputField label="عنوان قسم الحكاية" value={settings.about?.storyTitle ?? ""} onChange={v => updateAbout("storyTitle", v)} placeholder="حكايتنا تبدأ من هنا" />
+                <div className="space-y-1.5">
+                  <label className="text-xs font-bold text-[var(--color-text-muted)]">وصف الصفحة</label>
+                  <textarea rows={5} value={settings.about?.description ?? ""} onChange={e => updateAbout("description", e.target.value)}
+                    placeholder="اكتب وصف صفحة من نحن..." className={`${fieldClass} resize-none`} />
+                  <p className="text-[10px] text-[var(--color-text-muted)]">يمكنك كتابة أكثر من فقرة، واترك سطر فارغ بين الفقرات.</p>
+                </div>
+
+                <div className="border-t border-[var(--color-border-subtle)] pt-5 space-y-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="text-[12.5px] font-black text-[var(--color-text-primary)]">مميزات / أيقونات تحت الوصف</p>
+                    <button type="button" onClick={addAboutFeature}
+                      className="flex items-center gap-1.5 rounded-full border border-[var(--color-primary-border)] bg-[var(--color-primary-soft)] px-3 py-1.5 text-[11px] font-bold text-[var(--color-primary)] hover:bg-[var(--color-primary-soft)]">
+                      <Plus className="h-3.5 w-3.5" /> إضافة ميزة
+                    </button>
+                  </div>
+                  <div className="space-y-3">
+                    {(settings.about?.features ?? []).map((f, idx) => (
+                      <div key={idx} className="rounded-[12px] border border-[var(--color-border)] bg-[var(--color-surface-soft)] p-3 space-y-2">
+                        <div className="flex items-center justify-between gap-2">
+                          <p className="text-[11px] font-bold text-[var(--color-text-muted)]">ميزة {idx + 1}</p>
+                          <button type="button" onClick={() => removeAboutFeature(idx)} className="flex h-8 w-8 items-center justify-center rounded-full border border-[var(--color-control-border)] bg-[var(--color-surface)] text-[var(--color-text-muted)] hover:text-[#C25B4F]">
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+                        <div className="flex flex-wrap gap-2">
+                          {ABOUT_ICON_OPTIONS.map(({ key, label, Icon }) => {
+                            const active = (f.icon || "leaf") === key;
+                            return (
+                              <button key={key} type="button" title={label} aria-pressed={active}
+                                onClick={() => updateAboutFeature(idx, "icon", key)}
+                                className={`flex h-9 w-9 items-center justify-center rounded-[10px] border transition-all ${active ? "border-[var(--color-primary)] bg-[var(--color-primary)] text-[var(--color-on-primary)]" : "border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-text-secondary)] hover:border-[var(--color-primary-border)]"}`}>
+                                <Icon className="h-4 w-4" />
+                                <span className="sr-only">{label}</span>
+                              </button>
+                            );
+                          })}
+                        </div>
+                        <input type="text" value={f.text} onChange={e => updateAboutFeature(idx, "text", e.target.value)} placeholder="نص الميزة، مثال: مكونات طازجة دائماً"
+                          className={fieldClass} />
+                      </div>
+                    ))}
+                    {!(settings.about?.features ?? []).length && (
+                      <p className="text-[11px] text-[var(--color-text-muted)]">لا توجد مميزات. أضف ميزة لتظهر تحت وصف صفحة من نحن.</p>
+                    )}
+                  </div>
+                </div>
+
+                <div className="border-t border-[var(--color-border-subtle)] pt-5 space-y-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="text-[12.5px] font-black text-[var(--color-text-primary)]">صور صفحة من نحن</p>
+                    <button type="button" onClick={addGalleryImage}
+                      className="flex items-center gap-1.5 rounded-full border border-[var(--color-primary-border)] bg-[var(--color-primary-soft)] px-3 py-1.5 text-[11px] font-bold text-[var(--color-primary)] hover:bg-[var(--color-primary-soft)]">
+                      <Plus className="h-3.5 w-3.5" /> إضافة صورة
+                    </button>
+                  </div>
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    {(settings.galleryImages ?? []).map((img, idx) => (
+                      <div key={idx} className="rounded-[12px] border border-[var(--color-border)] bg-[var(--color-surface-soft)] p-3 space-y-2">
+                        <div className="flex items-center justify-between gap-2">
+                          <p className="text-[11px] font-bold text-[var(--color-text-muted)] flex items-center gap-1"><ImageIcon className="h-3.5 w-3.5" /> صورة {idx + 1}</p>
+                          <button type="button" onClick={() => removeGalleryImage(idx)} className="flex h-8 w-8 items-center justify-center rounded-full border border-[var(--color-control-border)] bg-[var(--color-surface)] text-[var(--color-text-muted)] hover:text-[#C25B4F]">
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+                        <ImageUpload value={img.src} onChange={url => updateGalleryImage(idx, "src", url)}
+                          label="" hint="صورة المعرض" folder="rozmaly/about" previewClassName="aspect-[4/3]" />
+                        <input type="text" value={img.alt} onChange={e => updateGalleryImage(idx, "alt", e.target.value)} placeholder="وصف الصورة (اختياري)"
+                          className={fieldClass} />
+                      </div>
+                    ))}
+                  </div>
+                  {!(settings.galleryImages ?? []).length && (
+                    <p className="text-[11px] text-[var(--color-text-muted)]">لا توجد صور. أضف صورًا لتظهر في صفحة من نحن.</p>
+                  )}
                 </div>
               </div>
             </div>

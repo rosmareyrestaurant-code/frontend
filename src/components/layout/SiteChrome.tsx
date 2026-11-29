@@ -11,6 +11,7 @@ import CartDrawer from "@/components/common/CartDrawer";
 import FavoritesDrawer from "@/components/common/FavoritesDrawer";
 import ProductDetailsModal from "@/components/common/ProductDetailsModal";
 import MenuImageModalWrapper from "@/components/common/MenuImageModalWrapper";
+import FloatingWhatsApp from "@/components/common/FloatingWhatsApp";
 import { StoreToastProvider } from "@/components/common/StoreToast";
 import type { PublicTickerSettings } from "@/lib/storefront";
 
@@ -44,6 +45,7 @@ export default function SiteChrome({
         <div className="flex-1 pb-16 lg:pb-0">{children}</div>
         <Footer />
         <MobileBottomNav />
+        <FloatingWhatsApp />
         <CartDrawer />
         <FavoritesDrawer />
         <ProductDetailsModal />

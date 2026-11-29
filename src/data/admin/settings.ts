@@ -41,4 +41,15 @@ export const DEFAULT_STORE_SETTINGS: StoreSettings = {
     { src: "https://images.unsplash.com/photo-1568901346375-23c9450c58cd?auto=format&fit=crop&w=800&q=80", alt: "برجر روزماري" },
     { src: "https://images.unsplash.com/photo-1621996346565-e3d5d6281745?auto=format&fit=crop&w=800&q=80", alt: "باستا روزماري" },
   ],
+  about: {
+    pageTitle: "من نحن",
+    pageSubtitle: "قصة روزماري .. نكهة مختلفة",
+    storyTitle: "حكايتنا تبدأ\nمن هنا",
+    description: "روزماري هو موقع مصري لطلب الطعام أونلاين، متخصص في البيتزا والبرجر والكريب والباستا.\n\nنحن نؤمن أن الطعام ليس مجرد وجبة، بل تجربة ممتعة تجمع العائلة والأصدقاء بأفضل نكهة وأعلى جودة.",
+    features: [
+      { icon: "leaf", text: "مكونات طازجة دائماً" },
+      { icon: "chef", text: "مذاق لا يُقاوم" },
+      { icon: "bike", text: "توصيل سريع لكل أنحاء مصر" },
+    ],
+  },
 };

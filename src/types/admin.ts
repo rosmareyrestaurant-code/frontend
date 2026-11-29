@@ -333,6 +333,14 @@ export interface StoreSettings {
   };
   /** صور معرض صفحة «من نحن» */
   galleryImages?: { src: string; alt: string }[];
+  /** محتوى صفحة من نحن — قابل للتعديل من الداشبورد */
+  about?: {
+    pageTitle?: string;
+    pageSubtitle?: string;
+    storyTitle?: string;
+    description?: string;
+    features?: { icon: string; text: string }[];
+  };
 }
 
 // ─── إحصائيات الداشبورد ────────────────────────────────────────────

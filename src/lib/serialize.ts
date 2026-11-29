@@ -216,6 +216,13 @@ interface SettingsLean {
   workingHours: { day: string; isOpen: boolean; openTime: string; closeTime: string }[];
   socialLinks: { facebook: string; instagram: string; tiktok: string; whatsapp: string };
   galleryImages: { src: string; alt: string }[];
+  about?: {
+    pageTitle?: string;
+    pageSubtitle?: string;
+    storyTitle?: string;
+    description?: string;
+    features?: { icon?: string; text?: string }[];
+  } | null;
 }
 
 interface ZoneLean {
@@ -587,6 +594,15 @@ export function toStoreSettings(doc: SettingsLean): StoreSettings {
     workingHours: doc.workingHours,
     socialLinks: doc.socialLinks,
     galleryImages: doc.galleryImages,
+    about: {
+      pageTitle: doc.about?.pageTitle ?? "من نحن",
+      pageSubtitle: doc.about?.pageSubtitle ?? "قصة روزماري .. نكهة مختلفة",
+      storyTitle: doc.about?.storyTitle ?? "حكايتنا تبدأ\nمن هنا",
+      description: doc.about?.description ?? "",
+      features: Array.isArray(doc.about?.features)
+        ? doc.about!.features.map((f) => ({ icon: f?.icon || "leaf", text: f?.text || "" }))
+        : [],
+    },
   };
 }
 
