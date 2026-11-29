@@ -595,19 +595,28 @@ export default function ProductsPage() {
               </button>
             </div>
             {(form.sizes ?? []).map((s, i) => (
-              <div key={s.id} className="grid grid-cols-[1fr_80px_80px_auto] gap-2 rounded-[10px] border border-[var(--color-control-border)] bg-[var(--color-surface-soft)] p-2">
-                <input type="text" value={s.name} placeholder="كبير / قطعة..." onChange={e => updateSize(i, { name: e.target.value })}
-                  className="min-w-0 rounded-[8px] border border-[var(--color-control-border)] bg-[var(--color-surface)] px-2.5 py-2 text-xs text-[var(--color-text-primary)] focus:border-[var(--color-primary-border)] focus:outline-none" />
-                <input type="number" min={0} value={s.price || ""} placeholder="السعر" onChange={e => updateSize(i, { price: Number(e.target.value) })}
-                  className="min-w-0 rounded-[8px] border border-[var(--color-control-border)] bg-[var(--color-surface)] px-2 py-2 text-xs text-[var(--color-text-primary)] focus:border-[var(--color-primary-border)] focus:outline-none" />
-                <input type="number" min={0} value={s.originalPrice ?? ""} placeholder="قبل الخصم" onChange={e => updateSize(i, { originalPrice: e.target.value ? Number(e.target.value) : undefined })}
-                  className="min-w-0 rounded-[8px] border border-[var(--color-control-border)] bg-[var(--color-surface)] px-2 py-2 text-xs text-[var(--color-text-primary)] focus:border-[var(--color-primary-border)] focus:outline-none" />
-                <div className="flex items-center gap-1">
-                  <button type="button" onClick={() => makeDefaultSize(i)} title="افتراضي"
+              <div key={s.id} className="grid grid-cols-2 gap-2 rounded-[10px] border border-[var(--color-control-border)] bg-[var(--color-surface-soft)] p-2 sm:grid-cols-[minmax(0,1fr)_80px_80px_auto]">
+                <div className="col-span-2 min-w-0 space-y-1 sm:col-span-1">
+                  <label className="block text-[10px] font-bold text-[var(--color-text-muted)]">اسم الحجم</label>
+                  <input type="text" value={s.name} placeholder="كبير / قطعة..." aria-label="اسم الحجم" onChange={e => updateSize(i, { name: e.target.value })}
+                    className="w-full min-w-0 rounded-[8px] border border-[var(--color-control-border)] bg-[var(--color-surface)] px-2.5 py-2 text-xs text-[var(--color-text-primary)] focus:border-[var(--color-primary-border)] focus:outline-none" />
+                </div>
+                <div className="min-w-0 space-y-1">
+                  <label className="block text-[10px] font-bold text-[var(--color-text-muted)]">السعر</label>
+                  <input type="number" min={0} value={s.price || ""} placeholder="السعر" aria-label="سعر الحجم" onChange={e => updateSize(i, { price: Number(e.target.value) })}
+                    className="w-full min-w-0 rounded-[8px] border border-[var(--color-control-border)] bg-[var(--color-surface)] px-2 py-2 text-xs text-[var(--color-text-primary)] focus:border-[var(--color-primary-border)] focus:outline-none" />
+                </div>
+                <div className="min-w-0 space-y-1">
+                  <label className="block text-[10px] font-bold text-[var(--color-text-muted)]">قبل الخصم</label>
+                  <input type="number" min={0} value={s.originalPrice ?? ""} placeholder="قبل الخصم" aria-label="السعر قبل الخصم" onChange={e => updateSize(i, { originalPrice: e.target.value ? Number(e.target.value) : undefined })}
+                    className="w-full min-w-0 rounded-[8px] border border-[var(--color-control-border)] bg-[var(--color-surface)] px-2 py-2 text-xs text-[var(--color-text-primary)] focus:border-[var(--color-primary-border)] focus:outline-none" />
+                </div>
+                <div className="col-span-2 flex items-center justify-end gap-1 sm:col-span-1">
+                  <button type="button" onClick={() => makeDefaultSize(i)} title="افتراضي" aria-label="تعيين كحجم افتراضي"
                     className={`flex h-8 w-8 items-center justify-center rounded-full border ${s.isDefault ? "border-[var(--color-primary-border)] bg-[var(--color-primary-soft)] text-[var(--color-primary)]" : "border-[var(--color-control-border)] bg-[var(--color-surface)] text-[var(--color-text-muted)] hover:text-[var(--color-primary)]"}`}>
                     <Star className={`h-3.5 w-3.5 ${s.isDefault ? "fill-current" : ""}`} />
                   </button>
-                  <button type="button" onClick={() => setForm(p => ({ ...p, sizes: (p.sizes ?? []).filter((_, idx) => idx !== i) }))}
+                  <button type="button" onClick={() => setForm(p => ({ ...p, sizes: (p.sizes ?? []).filter((_, idx) => idx !== i) }))} aria-label="حذف الحجم"
                     className="flex h-8 w-8 items-center justify-center rounded-full border border-[var(--color-control-border)] bg-[var(--color-surface)] text-[var(--color-text-muted)] hover:text-[#C25B4F]">
                     <Trash2 className="h-3.5 w-3.5" />
                   </button>
