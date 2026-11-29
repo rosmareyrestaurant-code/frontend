@@ -56,7 +56,7 @@ export default function MobileBottomNav() {
                       rounded-t-xl rounded-b-md border border-b-0 overflow-hidden
                       transition-all duration-200
                       ${isActive
-                        ? "bg-[var(--color-primary)]/12 border-[var(--color-primary)]/30"
+                        ? "bg-[var(--color-primary)] border-[var(--color-primary)] shadow-[0_6px_16px_-6px_var(--color-primary)]"
                         : "bg-[var(--color-page-background)]/60 border-[var(--color-border)]/70"}
                       group-hover:border-[var(--color-primary)]/40 group-active:scale-95
                     `}
