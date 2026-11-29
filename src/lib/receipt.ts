@@ -194,25 +194,32 @@ export function buildReceiptHtml(order: AdminOrder): string {
 <title>إيصال ${escapeHtml(order.orderNumber ?? order.id)}</title>
 <style>
   * { box-sizing: border-box; }
-  html, body { margin: 0; padding: 0; background: #fff; color: #000; }
+  @page { margin: ${PRINT_PAGE_MARGIN_MM}mm; }
+  html, body {
+    margin: 0; padding: 0; width: 100%; background: #fff; color: #000;
+    -webkit-print-color-adjust: exact; print-color-adjust: exact;
+  }
   body {
+    margin: 0;
+    padding: 2mm 2.5mm 3mm;
     width: ${PRINT_CONTENT_WIDTH_MM}mm;
+    max-width: 100%;
     font-family: Tahoma, Arial, sans-serif;
-    font-size: 14px;
-    line-height: 1.5;
+    font-size: 15px;
+    font-weight: 700;
+    line-height: 1.55;
     color: #000;
-    -webkit-print-color-adjust: exact;
-    print-color-adjust: exact;
+    overflow: visible;
   }
   /* جذر واحد بيحتوي النسختين؛ قياسه هو المصدر الوحيد لطول @page. */
-  .receipt-root { width: 100%; display: flow-root; }
-  .copy { width: 100%; }
+  .receipt-root { width: 100%; display: flow-root; overflow: visible; }
+  .copy { width: 100%; overflow: visible; page-break-inside: auto; }
   .copy + .copy {
     border-top: 3px solid #000;
     margin-top: 6mm;
     padding-top: 5mm;
   }
-  .brand { text-align: center; font-size: 21px; font-weight: 900; line-height: 1.3; }
+  .brand { text-align: center; font-size: 22px; font-weight: 900; line-height: 1.3; }
   .copy-title {
     text-align: center; font-size: 17px; font-weight: 900; line-height: 1.35;
     margin-top: 1.5mm; text-decoration: underline; text-underline-offset: 3px;
@@ -220,42 +227,42 @@ export function buildReceiptHtml(order: AdminOrder): string {
   .rule { border-top: 2px solid #000; margin: 3mm 0; }
   .kv {
     display: flex; justify-content: space-between; align-items: flex-start;
-    gap: 2.5mm; margin: 1.6mm 0; line-height: 1.45;
+    gap: 3mm; margin: 1.8mm 0; line-height: 1.5;
   }
-  .label { flex: 0 0 auto; color: #000; font-size: 13px; font-weight: 700; }
+  .label { flex: 0 0 auto; color: #000; font-size: 14px; font-weight: 700; }
   .value {
-    flex: 1 1 auto; min-width: 0; color: #000; font-size: 14px; font-weight: 800;
-    line-height: 1.45; text-align: left; word-break: break-word; overflow-wrap: anywhere;
+    flex: 1 1 auto; min-width: 0; color: #000; font-size: 15px; font-weight: 800;
+    line-height: 1.5; text-align: left; word-break: break-word; overflow-wrap: anywhere;
   }
   .num { direction: ltr; unicode-bidi: isolate; font-variant-numeric: tabular-nums; font-weight: 900; }
-  .order-num { font-size: 17px; }
+  .order-num { font-size: 18px; }
   .receipt-table { width: 100%; border-collapse: collapse; table-layout: fixed; }
   th {
-    font-size: 13px; font-weight: 900; color: #000; text-align: right;
-    padding: 0 1mm 2mm; border-bottom: 2px solid #000; line-height: 1.35;
+    font-size: 14px; font-weight: 900; color: #000; text-align: right;
+    padding: 0 1mm 2mm; border-bottom: 2px solid #000; line-height: 1.4;
   }
   th.left { text-align: left; }
   td {
-    font-size: 14px; color: #000; padding: 2.2mm 1mm; vertical-align: top;
-    line-height: 1.5; border-bottom: 1.5px solid #000;
+    font-size: 15px; color: #000; padding: 2.2mm 1mm; vertical-align: top;
+    line-height: 1.55; border-bottom: 1.5px solid #000;
     word-break: break-word; overflow-wrap: anywhere;
   }
   td.qty { width: 12mm; font-size: 15px; font-weight: 900; text-align: center; }
   td.name { width: auto; }
-  .item-name { font-weight: 900; }
+  .item-name { font-weight: 900; font-size: 15px; line-height: 1.5; }
   td.price { width: 16mm; text-align: left; font-variant-numeric: tabular-nums; font-weight: 700; }
   td.amount { width: 18mm; text-align: left; font-weight: 900; font-variant-numeric: tabular-nums; }
   .kitchen-table td.qty { width: 14mm; }
-  .small { font-size: 13px; font-weight: 700; line-height: 1.45; margin-top: 1mm; overflow-wrap: anywhere; }
-  .notes { border: 2px solid #000; padding: 2mm; margin-top: 3mm; }
-  .notes-title { font-size: 13px; font-weight: 900; line-height: 1.4; }
-  .notes-text { font-size: 14px; font-weight: 800; line-height: 1.5; overflow-wrap: anywhere; }
+  .small { font-size: 13px; font-weight: 700; line-height: 1.5; margin-top: 1mm; overflow-wrap: anywhere; }
+  .notes { border: 2px solid #000; padding: 2.2mm; margin-top: 3mm; }
+  .notes-title { font-size: 14px; font-weight: 900; line-height: 1.4; }
+  .notes-text { font-size: 14px; font-weight: 800; line-height: 1.55; overflow-wrap: anywhere; }
   .total-row {
-    display: flex; justify-content: space-between; align-items: baseline; gap: 2.5mm;
-    border-top: 3px solid #000; margin-top: 3mm; padding-top: 2mm;
+    display: flex; justify-content: space-between; align-items: baseline; gap: 3mm;
+    border-top: 3px solid #000; margin-top: 3mm; padding-top: 2.2mm;
   }
-  .total-label { font-size: 15px; font-weight: 900; }
-  .total-value { font-size: 21px; font-weight: 900; font-variant-numeric: tabular-nums; line-height: 1.3; }
+  .total-label { font-size: 16px; font-weight: 900; }
+  .total-value { font-size: 22px; font-weight: 900; font-variant-numeric: tabular-nums; line-height: 1.3; }
   .pay { font-weight: 900; }
   .refvalue { direction: ltr; unicode-bidi: isolate; font-weight: 900; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 </style>
@@ -308,17 +315,23 @@ type PrintFrame = {
 };
 
 /**
- * قياس جذر الإيصال كله (النسختان معاً). getBoundingClientRect يعطي ارتفاعاً
- * كسرياً دقيقاً، وscrollHeight يحمي من تقريب المتصفح للأسفل. لا نستخدم
- * documentElement.scrollHeight لأنه قد يقيس إطار الطباعة نفسه لا المحتوى.
- * نضيف هامشَي @page + 0.5mm أمان ضد التقريب؛ لا يوجد ارتفاع ثابت ولا مساحة فارغة.
+ * قياس ارتفاع الإيصال الكامل. نقيس body وdocumentElement والجذر لأن body padding
+ * جزء من المحتوى المطبوع؛ القياس على الجذر وحده كان يسبب نقص ارتفاع → صفحة ثانية.
+ * نضيف هامشَي @page + هامش أمان أكبر ضد تقريب المتصفح واختلاف الخطوط/الطابعة.
  */
-function measureReceiptHeightMm(root: HTMLElement): number {
+function measureReceiptHeightMm(doc: Document): number {
+  const root = doc.getElementById("receipt-root");
+  const body = doc.body;
+  const html = doc.documentElement;
   const heightPx = Math.max(
-    root.getBoundingClientRect().height,
-    root.scrollHeight,
+    body?.getBoundingClientRect().height ?? 0,
+    body?.scrollHeight ?? 0,
+    html?.getBoundingClientRect().height ?? 0,
+    html?.scrollHeight ?? 0,
+    root?.getBoundingClientRect().height ?? 0,
+    root?.scrollHeight ?? 0,
   );
-  return Math.ceil((heightPx * 25.4) / 96 + PRINT_PAGE_MARGIN_MM * 2 + 0.5);
+  return Math.ceil((heightPx * 25.4) / 96 + PRINT_PAGE_MARGIN_MM * 2 + 3);
 }
 
 function preparePrintFrame(order: AdminOrder): PrintFrame | null {
@@ -333,7 +346,7 @@ function preparePrintFrame(order: AdminOrder): PrintFrame | null {
   iframe.style.cssText =
     "position:fixed;left:-10000px;top:0;width:" +
     PRINT_CONTENT_WIDTH_MM +
-    "mm;height:1px;border:0;opacity:0;pointer-events:none;";
+    "mm;height:6000px;border:0;opacity:0;pointer-events:none;";
   document.body.appendChild(iframe);
 
   const win = iframe.contentWindow;
@@ -367,13 +380,16 @@ function preparePrintFrame(order: AdminOrder): PrintFrame | null {
       // finish() يُستدعى إما من حدث load أو بعد doc.close() مع readyState complete.
       // لا ننتظر load ثانياً؛ ولا نقيس قبل ما الخطوط (Tahoma/Arial) تستقر.
       if (doc.fonts?.ready) await doc.fonts.ready;
+      // إطاران لإعادة التدفق بعد استقرار الخطوط قبل قياس الارتفاع.
+      await new Promise<void>((r) => requestAnimationFrame(() => r()));
+      await new Promise<void>((r) => requestAnimationFrame(() => r()));
 
       const root = doc.getElementById("receipt-root");
       if (!root) {
         markReady({ ok: false });
         return;
       }
-      const heightMm = measureReceiptHeightMm(root as HTMLElement);
+      const heightMm = measureReceiptHeightMm(doc);
       const style = doc.createElement("style");
       style.id = "thermal-page-size";
       style.textContent =
