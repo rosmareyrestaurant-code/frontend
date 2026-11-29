@@ -10,7 +10,10 @@ import {
   ChevronDown,
   Megaphone,
   AlertTriangle,
+  AlertCircle,
   Loader2,
+  Type,
+  Eye,
 } from "lucide-react";
 import { ColorField } from "@/components/admin/theme/ColorField";
 import { ProductTextFields } from "@/components/admin/theme/ProductTextFields";
@@ -26,6 +29,14 @@ import {
 } from "@/lib/theme";
 
 type DraftTheme = Required<ThemeColors>;
+type ThemeTab = "colors" | "text" | "ticker" | "preview";
+
+const TABS: { id: ThemeTab; label: string; icon: React.ElementType }[] = [
+  { id: "colors", label: "الألوان الأساسية", icon: Palette },
+  { id: "text", label: "نصوص المنتجات", icon: Type },
+  { id: "ticker", label: "شريط الإعلانات", icon: Megaphone },
+  { id: "preview", label: "المعاينة الحية", icon: Eye },
+];
 
 const EMPTY_TICKER: PreviewTicker = { enabled: true, message: "", icon: "truck", iconPosition: "start" };
 
@@ -60,6 +71,7 @@ export default function ThemePage() {
   const [ticker, setTicker] = useState<PreviewTicker>(EMPTY_TICKER);
   const [savedTicker, setSavedTicker] = useState<PreviewTicker>(EMPTY_TICKER);
   const [loading, setLoading] = useState(true);
+  const [activeTab, setActiveTab] = useState<ThemeTab>("colors");
   const [saving, setSaving] = useState(false);
   const [advancedOpen, setAdvancedOpen] = useState(false);
   const [pendingSave, setPendingSave] = useState<{ theme: DraftTheme; ticker: PreviewTicker } | null>(null);
@@ -151,46 +163,53 @@ export default function ThemePage() {
   return (
     <div className="space-y-4 sm:space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-2.5">
-          <span className="flex h-9 w-9 items-center justify-center rounded-full bg-[var(--color-primary-soft)] text-[var(--color-primary)]">
-            <Palette className="h-4 w-4" />
-          </span>
-          <div>
-            <p className="text-[13px] font-black text-[var(--color-text-primary)]">هوية الموقع والألوان</p>
-            <p className="text-[10.5px] font-medium text-[var(--color-text-muted)]">
-              التغييرات بتظهر على الموقع والداشبورد من نفس المكان
-            </p>
-          </div>
+        <div className="min-w-0">
+          <h2 className="text-[16px] font-black text-[var(--color-text-primary)]">هوية الموقع والألوان</h2>
+          <p className="mt-1 text-[11px] font-medium text-[var(--color-text-muted)]">
+            التغييرات بتظهر على الموقع والداشبورد من نفس المكان
+          </p>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={() => setResetOpen(true)}
-            disabled={saving}
-            className="inline-flex items-center gap-1.5 rounded-full border border-[var(--color-border)] bg-[var(--color-surface)] px-3.5 py-2 text-[11.5px] font-bold text-[var(--color-text-secondary)] transition-colors hover:bg-[var(--color-surface-hover)] disabled:opacity-60"
-          >
-            <RotateCcw className="h-3.5 w-3.5" />
-            إعادة للألوان الافتراضية
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setTheme(savedTheme);
-              setTicker(savedTicker);
-            }}
-            disabled={!dirty || saving}
-            className="inline-flex items-center gap-1.5 rounded-full border border-[var(--color-border)] bg-[var(--color-surface)] px-3.5 py-2 text-[11.5px] font-bold text-[var(--color-text-secondary)] transition-colors hover:bg-[var(--color-surface-hover)] disabled:opacity-40"
-          >
-            <Undo2 className="h-3.5 w-3.5" />
-            إلغاء التعديلات
-          </button>
+        <div className="flex flex-wrap items-center gap-2.5">
+          {dirty && (
+            <span className="flex items-center gap-1.5 rounded-full border border-[#EBD9A9] bg-[#FBF3DF] px-3 py-1.5 text-[10.5px] font-bold text-[#8A6D1F]">
+              <AlertCircle className="h-3.5 w-3.5" />
+              تغييرات غير محفوظة
+            </span>
+          )}
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => setResetOpen(true)}
+              disabled={saving}
+              aria-label="إعادة للألوان الافتراضية"
+              title="إعادة للألوان الافتراضية"
+              className="inline-flex items-center gap-1.5 rounded-full border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2 text-[11px] font-bold text-[var(--color-text-secondary)] transition-colors hover:bg-[var(--color-surface-hover)] disabled:opacity-60"
+            >
+              <RotateCcw className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">إعادة للألوان الافتراضية</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setTheme(savedTheme);
+                setTicker(savedTicker);
+              }}
+              disabled={!dirty || saving}
+              aria-label="إلغاء التعديلات"
+              title="إلغاء التعديلات"
+              className="inline-flex items-center gap-1.5 rounded-full border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2 text-[11px] font-bold text-[var(--color-text-secondary)] transition-colors hover:bg-[var(--color-surface-hover)] disabled:opacity-40"
+            >
+              <Undo2 className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">إلغاء التعديلات</span>
+            </button>
+          </div>
           <button
             type="button"
             onClick={requestSave}
             disabled={!dirty || saving}
-            className="inline-flex items-center gap-1.5 rounded-full bg-[var(--color-primary)] px-4 py-2 text-[11.5px] font-bold text-[var(--color-on-primary)] transition-colors hover:bg-[var(--color-primary-hover)] disabled:opacity-50"
+            className="flex items-center gap-2 rounded-full px-5 py-2.5 text-[12.5px] font-bold text-[var(--color-on-primary)] transition-all active:scale-[0.98] disabled:cursor-not-allowed disabled:active:scale-100 bg-[var(--color-primary)] hover:bg-[var(--color-primary-hover)] disabled:opacity-45"
           >
-            {saving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
+            {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
             {saving ? "جاري الحفظ..." : "حفظ الهوية"}
           </button>
         </div>
@@ -209,9 +228,37 @@ export default function ThemePage() {
         </div>
       )}
 
-      <div className="grid items-start gap-4 lg:grid-cols-[340px_minmax(0,1fr)] xl:grid-cols-[380px_minmax(0,1fr)]">
-        <div className="space-y-4">
-          <section className="rounded-[18px] border border-[var(--color-border)] bg-[var(--color-surface)] p-4">
+      <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[224px_minmax(0,1fr)]">
+        <nav className="min-w-0 lg:sticky lg:top-[88px]">
+          <div className="flex w-full gap-1.5 overflow-x-auto pb-1 scrollbar-none lg:flex-col lg:gap-1 lg:overflow-visible lg:rounded-[16px] lg:border lg:border-[var(--color-border)] lg:bg-[var(--color-surface)] lg:p-2">
+            {TABS.map(({ id, label, icon: Icon }) => {
+              const active = activeTab === id;
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  onClick={() => setActiveTab(id)}
+                  className={`group flex shrink-0 items-center gap-2.5 whitespace-nowrap rounded-full px-3.5 py-2 text-[12px] font-bold transition-all lg:w-full lg:justify-start lg:rounded-[12px] lg:px-2.5 lg:py-2.5 ${
+                    active
+                      ? "bg-[var(--color-primary)] text-[var(--color-on-primary)]"
+                      : "border border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-text-secondary)] hover:border-[var(--color-primary-border)] hover:text-[var(--color-text-primary)] lg:border-transparent lg:bg-transparent"
+                  }`}>
+                  <span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full transition-colors ${
+                    active ? "bg-white/15 text-[var(--color-on-primary)]" : "bg-[var(--color-surface-hover)] text-[var(--color-text-secondary)]"
+                  }`}>
+                    <Icon className="h-3.5 w-3.5" />
+                  </span>
+                  <span>{label}</span>
+                </button>
+              );
+            })}
+          </div>
+        </nav>
+
+        <div className="min-w-0 space-y-5">
+          {activeTab === "colors" && (
+            <div className="grid items-start gap-4 xl:grid-cols-2">
+              <section className="rounded-[18px] border border-[var(--color-border)] bg-[var(--color-surface)] p-4">
             <div className="mb-3 flex items-center gap-2">
               <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[var(--color-primary-soft)] text-[var(--color-primary)]">
                 <Palette className="h-3.5 w-3.5" />
@@ -323,17 +370,23 @@ export default function ThemePage() {
                 />
               </div>
             )}
-          </section>
+              </section>
+            </div>
+          )}
 
-          <ProductTextFields
+          {activeTab === "text" && (
+            <ProductTextFields
             value={theme}
             tokens={tokens}
             onChange={(patch) => setTheme((prev) => ({ ...prev, ...patch }))}
             onSave={requestSave}
             saving={saving}
             dirty={dirty}
+            embedded
           />
+          )}
 
+          {activeTab === "ticker" && (
           <section className="rounded-[18px] border border-[var(--color-border)] bg-[var(--color-surface)] p-4">
             <div className="mb-3 flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
@@ -445,21 +498,22 @@ export default function ThemePage() {
               </div>
             </div>
           </section>
-        </div>
+          )}
 
-        <div className="space-y-4 lg:sticky lg:top-24">
-          <section className="rounded-[18px] border border-[var(--color-border)] bg-[var(--color-surface)] p-4">
-            <div className="mb-3 flex items-center justify-between gap-2">
-              <div>
-                <h2 className="text-[12.5px] font-black text-[var(--color-text-primary)]">معاينة حية</h2>
-                <p className="text-[10px] text-[var(--color-text-muted)]">بتتحدّث لحظياً قبل الحفظ — الزوار مش هيتأثروا غير بعد الحفظ</p>
+          {activeTab === "preview" && (
+            <section className="rounded-[18px] border border-[var(--color-border)] bg-[var(--color-surface)] p-4">
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h2 className="text-[12.5px] font-black text-[var(--color-text-primary)]">معاينة حية</h2>
+                  <p className="text-[10px] text-[var(--color-text-muted)]">بتتحدّث لحظياً قبل الحفظ — الزوار مش هيتأثروا غير بعد الحفظ</p>
+                </div>
+                <span className="rounded-full bg-[var(--color-surface-secondary)] px-2.5 py-1 text-[9.5px] font-bold text-[var(--color-text-muted)]">
+                  {dirty ? "تعديلات غير محفوظة" : "متطابقة مع المحفوظ"}
+                </span>
               </div>
-              <span className="rounded-full bg-[var(--color-surface-secondary)] px-2.5 py-1 text-[9.5px] font-bold text-[var(--color-text-muted)]">
-                {dirty ? "تعديلات غير محفوظة" : "متطابقة مع المحفوظ"}
-              </span>
-            </div>
-            <ThemePreview tokens={tokens} ticker={ticker} />
-          </section>
+              <ThemePreview tokens={tokens} ticker={ticker} />
+            </section>
+          )}
         </div>
       </div>
 

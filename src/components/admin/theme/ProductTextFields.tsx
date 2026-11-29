@@ -27,6 +27,8 @@ interface ProductTextFieldsProps {
   onSave: () => void;
   saving: boolean;
   dirty: boolean;
+  /** true لو القسم جوه كارد تاني — يشيل الحدود والخلفية الزايدة */
+  embedded?: boolean;
 }
 
 interface TextFieldConfig {
@@ -89,6 +91,7 @@ export function ProductTextFields({
   onSave,
   saving,
   dirty,
+  embedded = false,
 }: ProductTextFieldsProps) {
   const fields: TextFieldConfig[] = [
     {
@@ -118,7 +121,7 @@ export function ProductTextFields({
   ];
 
   return (
-    <section className="rounded-[18px] border border-[var(--color-border)] bg-[var(--color-surface)] p-4">
+    <section className={embedded ? "min-w-0" : "rounded-[18px] border border-[var(--color-border)] bg-[var(--color-surface)] p-4"}>
       <div className="mb-3 flex items-center gap-2">
         <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[var(--color-primary-soft)] text-[var(--color-primary)]">
           <Type className="h-3.5 w-3.5" />
