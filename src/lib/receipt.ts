@@ -215,7 +215,7 @@ export function buildReceiptHtml(order: AdminOrder): string {
   .receipt-root { width: 100%; display: flow-root; overflow: visible; }
   .copy { width: 100%; overflow: visible; page-break-inside: auto; }
   .copy + .copy {
-    border-top: 3px solid #000;
+    border-top: 2px dashed #000;
     margin-top: 6mm;
     padding-top: 5mm;
   }
