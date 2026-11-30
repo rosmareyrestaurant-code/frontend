@@ -1,0 +1,502 @@
+import { RESTAURANT_NAME } from "../data/siteConfig.js";
+import { isOnlinePaymentMethod } from "./payment-review.js";
+import { PRINT_ABORTED_BEFORE_PRINT_MESSAGE, PRINT_UNCONFIRMED_MESSAGE, } from "./print-queue.js";
+/** عرض الورقة المطلوب ضبطه في تعريف Windows؛ العرض القابل للطباعة الفعلي يتحدد من التعريف. */
+const PRINT_PAGE_WIDTH_MM = 80;
+/** هامش صفحة محسوب يُضاف لارتفاع @page مرة واحدة لأعلى ومرة لأسفل. */
+const PRINT_PAGE_MARGIN_MM = 2;
+/** عرض منطقة المحتوى الذي يُقاس عليه التخطيط (80mm - 2mm - 2mm). */
+const PRINT_CONTENT_WIDTH_MM = PRINT_PAGE_WIDTH_MM - PRINT_PAGE_MARGIN_MM * 2;
+function escapeHtml(value) {
+    return value
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+}
+function formatDate(iso) {
+    try {
+        return new Intl.DateTimeFormat("ar-EG", {
+            timeZone: "Africa/Cairo",
+            dateStyle: "short",
+            timeStyle: "short",
+        }).format(new Date(iso));
+    }
+    catch {
+        return iso;
+    }
+}
+/** وسيلة الأونلاين تظهر باسمها المحفوظ — لا تُختزل إلى «أونلاين» فقط */
+function paymentMethodText(order) {
+    if (!isOnlinePaymentMethod(order.paymentMethod))
+        return "كاش";
+    const onlineLabels = {
+        vodafone_cash: "Vodafone Cash",
+        instapay: "InstaPay",
+    };
+    const label = onlineLabels[order.paymentMethod] ?? order.paymentMethod;
+    return `أونلاين - <span dir="ltr">${escapeHtml(label)}</span>`;
+}
+/** قرار المراجعة يُطبع فقط لو مسجّل فعلاً في بيانات الطلب */
+function reviewDecisionText(order) {
+    const decision = order.paymentVerification?.decision;
+    const status = order.paymentStatus;
+    if (decision === "paid" || status === "verified" || status === "paid") {
+        return "تم التأكيد";
+    }
+    if (decision === "unpaid" || status === "unpaid" || status === "rejected") {
+        return "مرفوض";
+    }
+    return null;
+}
+function reviewMetaText(order) {
+    const name = order.paymentVerification?.reviewedByName || order.paymentVerifiedByName || "";
+    const at = order.paymentVerification?.reviewedAt || order.paymentVerifiedAt || "";
+    const parts = [];
+    if (name)
+        parts.push(name);
+    if (at)
+        parts.push(formatDate(String(at)));
+    return parts.join(" — ");
+}
+/** نوع الاستلام مشروط بالبيانات الموجودة فعلاً — مفيش افتراض إضافي */
+function fulfillmentText(order) {
+    const area = (order.area || "").trim();
+    const address = (order.customerAddress || "").trim();
+    if (!area && !address)
+        return "استلام من المطعم";
+    return area ? `توصيل - ${area}` : "توصيل";
+}
+function itemsTable(order, withPrices) {
+    const itemRows = order.items
+        .map((item) => {
+        const extras = [];
+        if (item.selectedSize)
+            extras.push(item.selectedSize.name);
+        if (item.selectedAddons?.length) {
+            extras.push(item.selectedAddons.map((a) => a.name).join(" + "));
+        }
+        const suffix = extras.length
+            ? `<div class="small">(${escapeHtml(extras.join(" - "))})</div>`
+            : "";
+        const notes = item.notes
+            ? `<div class="small">${escapeHtml(item.notes)}</div>`
+            : "";
+        const name = `<td class="name"><span class="item-name">${escapeHtml(item.productName)}</span>${suffix}${notes}</td>`;
+        if (!withPrices) {
+            return `<tr><td class="qty">${item.quantity}</td>${name}</tr>`;
+        }
+        const total = item.itemTotal ?? item.price * item.quantity;
+        return `<tr>
+        <td class="qty">${item.quantity}</td>
+        ${name}
+        <td class="price">${item.price}</td>
+        <td class="amount">${total}</td>
+      </tr>`;
+    })
+        .join("");
+    if (!withPrices) {
+        return `<table class="receipt-table kitchen-table">
+      <thead><tr><th>كمية</th><th>الصنف</th></tr></thead>
+      <tbody>${itemRows}</tbody>
+    </table>`;
+    }
+    return `<table class="receipt-table">
+    <thead><tr><th>كمية</th><th>الصنف</th><th class="left">السعر</th><th class="left">المجموع</th></tr></thead>
+    <tbody>${itemRows}</tbody>
+  </table>`;
+}
+function ticketHeader(order, title) {
+    return `
+    <div class="brand">${escapeHtml(RESTAURANT_NAME)}</div>
+    <div class="copy-title">${title}</div>
+    <div class="rule"></div>
+    <div class="kv"><span class="label">رقم الطلب</span><span class="value num order-num">#${escapeHtml(order.orderNumber ?? order.id)}</span></div>
+    <div class="kv"><span class="label">التاريخ والوقت</span><span class="value">${escapeHtml(formatDate(order.createdAt))}</span></div>`;
+}
+/** نسخة المطبخ: بدون أسعار أو أي بيانات دفع */
+function kitchenCopy(order) {
+    const customer = order.customerName?.trim()
+        ? `<div class="kv"><span class="label">العميل</span><span class="value">${escapeHtml(order.customerName)}</span></div>`
+        : "";
+    const notes = order.notes?.trim()
+        ? `<div class="notes"><div class="notes-title">ملاحظات الطلب</div><div class="notes-text">${escapeHtml(order.notes)}</div></div>`
+        : "";
+    return `<section class="copy kitchen">
+    ${ticketHeader(order, "نسخة المطبخ")}
+    ${customer}
+    <div class="kv"><span class="label">الاستلام</span><span class="value">${escapeHtml(fulfillmentText(order))}</span></div>
+    <div class="rule"></div>
+    ${itemsTable(order, false)}
+    ${notes}
+  </section>`;
+}
+/** نسخة الكاشير: الأسعار والإجمالي وبيانات الدفع الموجودة فعلاً */
+function cashierCopy(order) {
+    const addressParts = [order.area, order.customerAddress]
+        .map((part) => (part || "").trim())
+        .filter(Boolean);
+    const address = addressParts.length
+        ? `<div class="kv"><span class="label">العنوان</span><span class="value">${escapeHtml(addressParts.join(" - "))}</span></div>`
+        : "";
+    const review = isOnlinePaymentMethod(order.paymentMethod)
+        ? reviewDecisionText(order)
+        : null;
+    const reviewMeta = review ? reviewMetaText(order) : "";
+    const ref = (order.transactionReference || "").trim();
+    const cashierNote = order.cashierNote?.trim()
+        ? `<div class="notes"><div class="notes-title">ملاحظة الكاشير</div><div class="notes-text">${escapeHtml(order.cashierNote)}</div></div>`
+        : "";
+    return `<section class="copy cashier">
+    ${ticketHeader(order, "نسخة الكاشير")}
+    <div class="kv"><span class="label">العميل</span><span class="value">${escapeHtml(order.customerName)}</span></div>
+    <div class="kv"><span class="label">الهاتف</span><span class="value num">${escapeHtml(order.customerPhone)}</span></div>
+    ${address}
+    <div class="rule"></div>
+    ${itemsTable(order, true)}
+    <div class="total-row"><span class="total-label">الإجمالي</span><span class="total-value" dir="ltr">${order.total} ج.م</span></div>
+    <div class="rule"></div>
+    <div class="kv"><span class="label">طريقة الدفع</span><span class="value pay">${paymentMethodText(order)}</span></div>
+    ${review ? `<div class="kv"><span class="label">مراجعة الدفع</span><span class="value pay">${review}</span></div>` : ""}
+    ${review && reviewMeta ? `<div class="kv"><span class="label">تفاصيل المراجعة</span><span class="value">${escapeHtml(reviewMeta)}</span></div>` : ""}
+    ${ref ? `<div class="kv"><span class="label">رقم العملية</span><span class="value refvalue">${escapeHtml(ref)}</span></div>` : ""}
+    ${cashierNote}
+  </section>`;
+}
+/**
+ * نسختان داخل مستند طباعة واحد: وظيفة print() واحدة في iframe واحد،
+ * وفاصل واضح بين المطبخ والكاشير بدون فاصل صفحات إجباري.
+ * جذر واحد بيحتوي النسختين؛ الأب يقيسه بعد التحميل والخطوط ويحقن @page
+ * قبل print()، فلا يوجد طول ثابت 200mm ولا ورق فارغ. الطابور ما اتغيرش.
+ */
+export function buildReceiptHtml(order) {
+    return `<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8" />
+<title>إيصال ${escapeHtml(order.orderNumber ?? order.id)}</title>
+<style>
+  * { box-sizing: border-box; }
+  @page { margin: ${PRINT_PAGE_MARGIN_MM}mm; }
+  html, body {
+    margin: 0; padding: 0; width: 100%; background: #fff; color: #000;
+    -webkit-print-color-adjust: exact; print-color-adjust: exact;
+  }
+  body {
+    margin: 0;
+    padding: 2mm 2.5mm 3mm;
+    width: ${PRINT_CONTENT_WIDTH_MM}mm;
+    max-width: 100%;
+    font-family: Tahoma, Arial, sans-serif;
+    font-size: 15px;
+    font-weight: 700;
+    line-height: 1.55;
+    color: #000;
+    overflow: visible;
+  }
+  /* جذر واحد بيحتوي النسختين؛ قياسه هو المصدر الوحيد لطول @page. */
+  .receipt-root { width: 100%; display: flow-root; overflow: visible; }
+  .copy { width: 100%; overflow: visible; page-break-inside: auto; }
+  .copy + .copy {
+    border-top: 2px dashed #000;
+    margin-top: 6mm;
+    padding-top: 5mm;
+  }
+  .brand { text-align: center; font-size: 22px; font-weight: 900; line-height: 1.3; }
+  .copy-title {
+    text-align: center; font-size: 17px; font-weight: 900; line-height: 1.35;
+    margin-top: 1.5mm; text-decoration: underline; text-underline-offset: 3px;
+  }
+  .rule { border-top: 2px solid #000; margin: 3mm 0; }
+  .kv {
+    display: flex; justify-content: space-between; align-items: flex-start;
+    gap: 3mm; margin: 1.8mm 0; line-height: 1.5;
+  }
+  .label { flex: 0 0 auto; color: #000; font-size: 14px; font-weight: 700; }
+  .value {
+    flex: 1 1 auto; min-width: 0; color: #000; font-size: 15px; font-weight: 800;
+    line-height: 1.5; text-align: left; word-break: break-word; overflow-wrap: anywhere;
+  }
+  .num { direction: ltr; unicode-bidi: isolate; font-variant-numeric: tabular-nums; font-weight: 900; }
+  .order-num { font-size: 18px; }
+  .receipt-table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+  th {
+    font-size: 14px; font-weight: 900; color: #000; text-align: right;
+    padding: 0 1mm 2mm; border-bottom: 2px solid #000; line-height: 1.4;
+  }
+  th.left { text-align: left; }
+  td {
+    font-size: 15px; color: #000; padding: 2.2mm 1mm; vertical-align: top;
+    line-height: 1.55; border-bottom: 1.5px solid #000;
+    word-break: break-word; overflow-wrap: anywhere;
+  }
+  td.qty { width: 12mm; font-size: 15px; font-weight: 900; text-align: center; }
+  td.name { width: auto; }
+  .item-name { font-weight: 900; font-size: 15px; line-height: 1.5; }
+  td.price { width: 16mm; text-align: left; font-variant-numeric: tabular-nums; font-weight: 700; }
+  td.amount { width: 18mm; text-align: left; font-weight: 900; font-variant-numeric: tabular-nums; }
+  .kitchen-table td.qty { width: 14mm; }
+  .small { font-size: 13px; font-weight: 700; line-height: 1.5; margin-top: 1mm; overflow-wrap: anywhere; }
+  .notes { border: 2px solid #000; padding: 2.2mm; margin-top: 3mm; }
+  .notes-title { font-size: 14px; font-weight: 900; line-height: 1.4; }
+  .notes-text { font-size: 14px; font-weight: 800; line-height: 1.55; overflow-wrap: anywhere; }
+  .total-row {
+    display: flex; justify-content: space-between; align-items: baseline; gap: 3mm;
+    border-top: 3px solid #000; margin-top: 3mm; padding-top: 2.2mm;
+  }
+  .total-label { font-size: 16px; font-weight: 900; }
+  .total-value { font-size: 22px; font-weight: 900; font-variant-numeric: tabular-nums; line-height: 1.3; }
+  .pay { font-weight: 900; }
+  .refvalue { direction: ltr; unicode-bidi: isolate; font-weight: 900; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+</style>
+</head>
+<body>
+<div class="receipt-root" id="receipt-root">
+${kitchenCopy(order)}
+${cashierCopy(order)}
+</div>
+</body>
+</html>`;
+}
+/** مهلة قصيرة لانتظار تجهيز iframe قبل استدعاء print() */
+const PRINT_FRAME_READY_TIMEOUT_MS = 2_000;
+/**
+ * مهلة انتظار واحدة لـ afterprint بعد إرسال print() — ليست مؤقت إعادة طباعة.
+ * وظيفتها فقط إغلاق الحجز كـ unconfirmed بدل تركه processing لدقيقتين.
+ */
+const PRINT_AFTERPRINT_TIMEOUT_MS = 12_000;
+/**
+ * قياس ارتفاع الإيصال الكامل لتحديد @page size قبل print().
+ *
+ * نقيس #receipt-root.scrollHeight بعد تصغير الـ iframe إلى 1px.
+ * هذا يضمن أن scrollHeight يعكس ارتفاع المحتوى الفعلي لا الـ viewport،
+ * لأن #receipt-root ليس html/body ولا يمتد ليملأ الـ iframe.
+ * getBoundingClientRect() غير موثوق خارج الـ viewport (left:-10000px).
+ *
+ * نضيف body padding (5mm≈19px بـ 96dpi) + هامشَي @page + هامش أمان صغير.
+ */
+function measureReceiptHeightMm(doc, iframe) {
+    // نصغّر الـ iframe مؤقتاً لـ 1px حتى يقيس scrollHeight المحتوى لا الـ viewport.
+    const prevHeight = iframe.style.height;
+    iframe.style.height = "1px";
+    const root = doc.getElementById("receipt-root");
+    const body = doc.body;
+    // root.scrollHeight = ارتفاع المحتوى الفعلي (غير متأثر بـ viewport).
+    // body.scrollHeight بعد تصغير الـ iframe إلى 1px يساوي المحتوى أيضاً.
+    // نأخذ الأكبر للأمان، ثم نعيد الارتفاع الأصلي.
+    const heightPx = Math.max(root?.scrollHeight ?? 0, body?.scrollHeight ?? 0);
+    iframe.style.height = prevHeight;
+    return Math.ceil((heightPx * 25.4) / 96 + PRINT_PAGE_MARGIN_MM * 2 + 3);
+}
+function preparePrintFrame(order) {
+    if (typeof document === "undefined")
+        return null;
+    const iframe = document.createElement("iframe");
+    iframe.setAttribute("aria-hidden", "true");
+    /*
+     * عرض الإطار = عرض منطقة المحتوى في @page. الإطار داخل الـ viewport
+     * (وليس خارج الشاشة) حتى يظل Chrome يحسب التخطيط والقياس بدقة،
+     * لكنه شفاف تماماً وخلف كل العناصر ولا يستقبل أي تفاعل.
+     * height كبير مبدئياً لتخطيط المحتوى؛ يُصغّر إلى 1px لحظة القياس.
+     */
+    iframe.style.cssText =
+        "position:fixed;left:0;top:0;width:" +
+            PRINT_CONTENT_WIDTH_MM +
+            "mm;height:6000px;border:0;opacity:0;pointer-events:none;z-index:-1;";
+    document.body.appendChild(iframe);
+    const win = iframe.contentWindow;
+    const doc = win?.document;
+    if (!win || !doc) {
+        iframe.remove();
+        return null;
+    }
+    let markReady = () => { };
+    let readyTimer;
+    const ready = new Promise((resolve) => {
+        markReady = (state) => {
+            if (readyTimer !== undefined) {
+                window.clearTimeout(readyTimer);
+                readyTimer = undefined;
+            }
+            resolve(state);
+        };
+    });
+    readyTimer = window.setTimeout(() => markReady({ ok: false }), PRINT_FRAME_READY_TIMEOUT_MS);
+    let started = false;
+    const finish = async () => {
+        if (started)
+            return;
+        started = true;
+        try {
+            // finish() يُستدعى إما من حدث load أو بعد doc.close() مع readyState complete.
+            // لا ننتظر load ثانياً؛ ولا نقيس قبل ما الخطوط (Tahoma/Arial) تستقر.
+            if (doc.fonts?.ready)
+                await doc.fonts.ready;
+            // إطاران لإعادة التدفق بعد استقرار الخطوط قبل قياس الارتفاع.
+            await new Promise((r) => requestAnimationFrame(() => r()));
+            await new Promise((r) => requestAnimationFrame(() => r()));
+            const root = doc.getElementById("receipt-root");
+            if (!root) {
+                markReady({ ok: false });
+                return;
+            }
+            const heightMm = measureReceiptHeightMm(doc, iframe);
+            const style = doc.createElement("style");
+            style.id = "thermal-page-size";
+            style.textContent =
+                "@page { size: " +
+                    PRINT_PAGE_WIDTH_MM +
+                    "mm " +
+                    heightMm +
+                    "mm; margin: " +
+                    PRINT_PAGE_MARGIN_MM +
+                    "mm; }";
+            // الحقن هنا في الأب قبل print()، مش داخل سكربت المستند اللي قد يتأخر.
+            doc.head.appendChild(style);
+            markReady({ ok: true, heightMm });
+        }
+        catch {
+            markReady({ ok: false });
+        }
+    };
+    win.addEventListener("load", () => void finish(), { once: true });
+    doc.open();
+    doc.write(buildReceiptHtml(order));
+    doc.close();
+    /*
+     * في بعض المتصفحات readyState يبقى complete مباشرة بعد doc.close() قبل
+     * حدث load. لا نفترض هنا إن المقاس اتحقن؛ finish() هو اللي يحقنه بنفسه.
+     */
+    if (doc.readyState === "complete")
+        void finish();
+    return { win, iframe, ready };
+}
+/**
+ * طباعة واحدة في iframe واحد بعد تجهيز المستند. الصمت يعتمد على تشغيل Chrome
+ * بـ --kiosk-printing؛ الموقع لا يفرض إعداد المتصفح.
+ *
+ * بعد print() ننتظر afterprint ليسجّل السيرفر الحالة printed تلقائياً.
+ * الحدث نفسه يُطلق أيضاً عند إغلاق نافذة الطباعة دون طباعة، فلا يمكن للمتصفح
+ * إثبات خروج الورق؛ إن لم يصل الحدث خلال مهلة واحدة نُسجّل unconfirmed.
+ *
+ * إشارة الإلغاء (pagehide) تُغلق المحاولة قبل print() كـ failed، وبعده كـ
+ * unconfirmed. لا توجد إعادة طباعة تلقائية من هنا، والمستمعات والـ iframe
+ * يتنظّفان دائماً.
+ */
+export function printReceiptInFrame(order, signals = {}) {
+    if (signals.signal?.aborted) {
+        return Promise.resolve({
+            status: "failed",
+            error: PRINT_ABORTED_BEFORE_PRINT_MESSAGE,
+        });
+    }
+    const frame = preparePrintFrame(order);
+    if (!frame) {
+        return Promise.resolve({
+            status: "failed",
+            error: "تعذّر تجهيز الإيصال للطباعة في المتصفح",
+        });
+    }
+    const { win, iframe, ready } = frame;
+    return new Promise((resolve) => {
+        let settled = false;
+        let printStarted = false;
+        /** afterprint وصل فعلاً — حتى لو حصل قبل رجوع print() نفسه */
+        let afterPrintReceived = false;
+        let watchdog = null;
+        let afterPrintHandler = null;
+        let onAbort = null;
+        const cleanup = () => {
+            if (watchdog !== null) {
+                window.clearTimeout(watchdog);
+                watchdog = null;
+            }
+            if (afterPrintHandler) {
+                win.removeEventListener("afterprint", afterPrintHandler);
+                afterPrintHandler = null;
+            }
+            if (onAbort) {
+                signals.signal?.removeEventListener("abort", onAbort);
+                onAbort = null;
+            }
+            iframe.remove();
+        };
+        // مصدر واحد لإنهاء المحاولة: أي إشارة (afterprint/timeout/abort) مرة واحدة.
+        const settle = (result) => {
+            if (settled)
+                return;
+            settled = true;
+            cleanup();
+            resolve(result);
+        };
+        onAbort = () => {
+            if (settled)
+                return;
+            settle(printStarted
+                ? { status: "unconfirmed", error: PRINT_UNCONFIRMED_MESSAGE }
+                : {
+                    status: "failed",
+                    error: PRINT_ABORTED_BEFORE_PRINT_MESSAGE,
+                });
+        };
+        signals.signal?.addEventListener("abort", onAbort, { once: true });
+        afterPrintHandler = () => {
+            // أي afterprint قبل print() ليس إشارة لطباعة هذه المحاولة.
+            if (!printStarted || settled)
+                return;
+            afterPrintReceived = true;
+            try {
+                signals.onAfterPrint?.();
+            }
+            catch {
+                /* إشارة الواجهة لا تُلغي نتيجة الطباعة */
+            }
+            settle({ status: "printed" });
+        };
+        win.addEventListener("afterprint", afterPrintHandler);
+        void ready.then(({ ok }) => {
+            if (settled || signals.signal?.aborted)
+                return;
+            if (!ok) {
+                settle({
+                    status: "failed",
+                    error: "لم يكتمل تجهيز الإيصال قبل إرساله للطابعة",
+                });
+                return;
+            }
+            try {
+                win.focus();
+                /*
+                 * الترتيب الآمن: المحاولة تُعلَن «بدأت» ويُبلَّغ الطابور قبل print().
+                 * أي pagehide أو afterprint يحدث أثناء print() يجد phase = printing،
+                 * فلا يُسجَّل failed رغم أن أمر الطباعة أُرسل بالفعل.
+                 */
+                printStarted = true;
+                try {
+                    signals.onPrintStarted?.();
+                }
+                catch {
+                    /* إشارة الواجهة لا تُلغي الطباعة ولا تغيّر نتيجتها */
+                }
+                win.print();
+            }
+            catch {
+                /*
+                 * استثناء متزامن من print() = فشل في إرسال الأمر، بس لو afterprint
+                 * ما كان وصلش قبل الاستثناء. لو وصل، نتيجة printed لها الأولوية.
+                 */
+                if (settled || afterPrintReceived)
+                    return;
+                printStarted = false;
+                settle({ status: "failed", error: "المتصفح رفض أمر الطباعة" });
+                return;
+            }
+            if (!settled && !afterPrintReceived) {
+                watchdog = window.setTimeout(() => settle({
+                    status: "unconfirmed",
+                    error: PRINT_UNCONFIRMED_MESSAGE,
+                }), PRINT_AFTERPRINT_TIMEOUT_MS);
+            }
+        });
+    });
+}

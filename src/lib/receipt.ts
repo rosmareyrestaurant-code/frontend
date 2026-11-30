@@ -317,27 +317,22 @@ type PrintFrame = {
 /**
  * قياس ارتفاع الإيصال الكامل لتحديد @page size قبل print().
  *
- * المصدر الموثوق الوحيد داخل iframe بارتفاع ثابت (6000px) هو
- * getBoundingClientRect()، لأنه يقيس العنصر المُصيَّر فعلياً بدون تأثر
- * بارتفاع الـ viewport.
+ * المصدر الموثوق: root.getBoundingClientRect().height وbody.getBoundingClientRect().height.
+ * القياسات الحقيقية من Chrome (puppeteer-core) أثبتت أن getBCR() يعطي نفس scrollHeight
+ * تماماً حتى مع الـ iframe خارج الشاشة (left:-10000px) — Chrome يحسب layout لكل
+ * iframe في الـ DOM بغض النظر عن موقعه.
  *
- * body.scrollHeight وhtml.scrollHeight وhtml.getBCR() تُرجع جميعها 6000px
- * (ارتفاع الـ iframe نفسه) لا ارتفاع المحتوى، لأن html/body يمتدان ليملآ
- * الـ viewport عند غياب height صريح — وهذا تعريف Chrome لـ scrollHeight:
- * max(contentHeight, viewportHeight). استخدام MAX معها كان يُرسل
- * @page { size: 80mm 1595mm } للطابعة بدلاً من ~180mm، فتسحب متراً كاملاً
- * من الورق الفارغ بعد كل فاتورة.
+ * html.scrollHeight وحدها هي التي تُرجع 6000px (ارتفاع الـ viewport)، لأن عنصر html
+ * يمتد ليملأ الـ viewport بينما root وbody لا يفعلان ذلك.
  *
- * نأخذ body.getBCR() كقيمة رئيسية لأنها تشمل body padding (جزء من المحتوى
- * المطبوع)، مع root.getBCR() كاحتياطي إن كان body غير متاح.
- * نضيف هامشَي @page + هامش أمان ضد تقريب المتصفح واختلاف الخطوط/الطابعة.
+ * نضيف هامشَي @page (أعلى + أسفل) + هامش أمان صغير ضد تقريب المتصفح.
  */
 function measureReceiptHeightMm(doc: Document): number {
   const root = doc.getElementById("receipt-root");
   const body = doc.body;
-  // body.getBCR = المحتوى + body padding — المصدر الموثوق داخل iframe viewport ثابت.
-  // root.getBCR = المحتوى وحده — احتياطي لو body غير متاح لأي سبب.
-  // scrollHeight وhtml.getBCR مستبعدة: تُرجع iframe viewport height لا content height.
+  // body.getBCR يشمل body padding — المصدر الأشمل.
+  // root.getBCR احتياطي إن كان body غير متاح.
+  // html.getBCR وأي scrollHeight مستبعَدان لأنهما يتضمنان ارتفاع viewport الـ iframe.
   const heightPx = Math.max(
     body?.getBoundingClientRect().height ?? 0,
     root?.getBoundingClientRect().height ?? 0,
@@ -352,7 +347,8 @@ function preparePrintFrame(order: AdminOrder): PrintFrame | null {
   iframe.setAttribute("aria-hidden", "true");
   /*
    * عرض الإطار = عرض منطقة المحتوى في @page. الإطار خارج الشاشة وشفاف،
-   * لكنه ليس display:none، عشان المتصفح يحسب التخطيط والارتفاع فعلياً.
+   * لكنه ليس display:none عشان Chrome يحسب التخطيط والارتفاع فعلياً.
+   * القياسات أثبتت أن getBCR() يعمل بدقة حتى مع left:-10000px.
    */
   iframe.style.cssText =
     "position:fixed;left:-10000px;top:0;width:" +
