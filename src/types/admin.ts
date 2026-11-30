@@ -192,6 +192,8 @@ export interface AdminProduct {
   descriptionEn?: string;
   notes?: string;
   menuOrder?: number;
+  /** ترتيب يدوي داخل سكشن الأكثر طلباً */
+  popularRank?: number;
   isAvailable: boolean;
   isVisible: boolean;
   isFeatured: boolean;
@@ -270,6 +272,12 @@ export interface AdminCustomer {
 }
 
 // ─── إعدادات المتجر ────────────────────────────────────────────────
+/** نصوص صفحة العروض القابلة للتعديل من إعدادات المتجر */
+export interface OffersContent {
+  pageTitle: string;
+  pageDescription: string;
+}
+
 export interface StoreSettings {
   storeName: string;
   storeDescription: string;
@@ -343,6 +351,8 @@ export interface StoreSettings {
     description?: string;
     features?: { icon: string; text: string }[];
   };
+  /** نصوص صفحة العروض — قابلة للتعديل من تبويب «من نحن» */
+  offers?: Partial<OffersContent>;
 }
 
 // ─── إحصائيات الداشبورد ────────────────────────────────────────────

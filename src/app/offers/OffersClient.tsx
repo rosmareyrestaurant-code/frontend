@@ -7,6 +7,7 @@ import { Clock, ArrowLeft } from "lucide-react";
 import ProductCard from "@/components/home/ProductCard";
 import { useShop } from "@/context/ShopContext";
 import type { Product } from "@/types";
+import type { OffersContent } from "@/types/admin";
 
 interface Deal {
   id: string;
@@ -127,17 +128,18 @@ function DealBanner({ deal, onOrder }: { deal: Deal; onOrder: () => void }) {
 interface OffersClientProps {
   deals: Deal[];
   discountedProducts: Product[];
+  content: OffersContent;
 }
 
-export default function OffersClient({ deals, discountedProducts }: OffersClientProps) {
+export default function OffersClient({ deals, discountedProducts, content }: OffersClientProps) {
   const { setSelectedProduct } = useShop();
 
   return (
     <div className="min-h-screen bg-[var(--color-page-background)] py-8 sm:py-12 select-none">
       <div className="mx-auto max-w-[1400px] px-4 sm:px-6 lg:px-8 space-y-12">
         <div className="text-center max-w-2xl mx-auto space-y-3">
-          <h1 className="text-3xl sm:text-4xl lg:text-5xl font-black text-white tracking-wide">أقوى عروض الأكل من روزماري</h1>
-          <p className="text-sm sm:text-base text-[var(--color-text-muted)] leading-relaxed">استمتع بألذ الأكلات مع خصومات حقيقية على وجبات الكومبو والسندوتشات والبيتزا.</p>
+          <h1 className="text-3xl sm:text-4xl lg:text-5xl font-black text-white tracking-wide">{content.pageTitle}</h1>
+          <p className="text-sm sm:text-base text-[var(--color-text-muted)] leading-relaxed">{content.pageDescription}</p>
         </div>
 
         {deals.length > 0 ? (

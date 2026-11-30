@@ -50,6 +50,7 @@ const baseProductFields = {
   addons: z.array(productAddonSchema).optional(),
   notes: z.string().trim().optional(),
   menuOrder: z.number().int().min(0).optional(),
+  popularRank: z.number().int().min(0).optional(),
   isAvailable: z.boolean(),
   isVisible: z.boolean(),
   isFeatured: z.boolean(),
@@ -407,6 +408,11 @@ const aboutSchema = z.object({
   features: z.array(aboutFeatureSchema).max(12).optional(),
 });
 
+const offersSchema = z.object({
+  pageTitle: z.string().trim().max(120).optional(),
+  pageDescription: z.string().trim().max(1000).optional(),
+});
+
 /** لون HEX فقط — الفاضي معناه «اترك القيمة المشتقة تلقائياً» (للإعدادات المتقدمة) */
 const HEX_COLOR = /^#[0-9a-fA-F]{6}$/;
 const hexOrEmpty = z
@@ -476,4 +482,5 @@ export const storeSettingsSchema = z.object({
   socialLinks: socialLinksSchema.optional(),
   galleryImages: z.array(galleryImageSchema).optional(),
   about: aboutSchema.optional(),
+  offers: offersSchema.optional(),
 });

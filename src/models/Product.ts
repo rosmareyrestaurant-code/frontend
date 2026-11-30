@@ -42,6 +42,8 @@ const productSchema = new Schema(
     addons: [productAddonSchema],
     notes: { type: String, default: "" },
     menuOrder: { type: Number, default: 0 },
+    /** ترتيب المنتج داخل سكشن «الأكثر طلباً» — رقم أصغر = يظهر أولاً */
+    popularRank: { type: Number, default: 0 },
     isAvailable: { type: Boolean, default: true, index: true },
     isVisible: { type: Boolean, default: true, index: true }, // = isActive في التعليمات
     isFeatured: { type: Boolean, default: false, index: true },

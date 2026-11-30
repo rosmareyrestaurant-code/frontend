@@ -4,6 +4,7 @@ import { StoreSettingsModel } from "@/models/StoreSettings";
 import { success, serverError } from "@/lib/api-response";
 import { toPublicSettings } from "@/lib/serialize";
 import { DEFAULT_THEME } from "@/lib/theme";
+import { DEFAULT_OFFERS_CONTENT } from "@/lib/offers-content";
 
 
 export const instant = false;
@@ -47,6 +48,7 @@ export async function GET(_req: NextRequest) {
           description: "",
           features: [],
         },
+        offers: { ...DEFAULT_OFFERS_CONTENT },
       });
     }
     return success(toPublicSettings(settings as Parameters<typeof toPublicSettings>[0]));

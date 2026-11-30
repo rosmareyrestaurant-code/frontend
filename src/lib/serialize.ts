@@ -31,6 +31,7 @@ import {
   normalizeProductFontSize,
 } from "@/lib/theme";
 import { workingHoursToSentence } from "@/lib/working-hours";
+import { DEFAULT_OFFERS_CONTENT } from "@/lib/offers-content";
 
 /* ─── أشكال الـ lean docs (تطابق المخططات) ───────────────────────── */
 interface ProductLean {
@@ -51,6 +52,7 @@ interface ProductLean {
   addons?: ProductAddon[];
   notes?: string;
   menuOrder?: number;
+  popularRank?: number;
   isAvailable: boolean;
   isVisible: boolean;
   isFeatured: boolean;
@@ -225,6 +227,7 @@ interface SettingsLean {
     description?: string;
     features?: { icon?: string; text?: string }[];
   } | null;
+  offers?: { pageTitle?: string; pageDescription?: string } | null;
 }
 
 interface ZoneLean {
@@ -252,6 +255,7 @@ export function toPublicProduct(doc: ProductLean): Product {
     image: doc.image,
     category: doc.category,
     isPopular: doc.isFeatured,
+    popularRank: doc.popularRank,
     sizes: doc.sizes,
     addons: doc.addons,
   };
@@ -275,6 +279,7 @@ export function toAdminProduct(doc: ProductLean): AdminProduct {
     addons: doc.addons,
     notes: doc.notes,
     menuOrder: doc.menuOrder,
+    popularRank: doc.popularRank,
     isAvailable: doc.isAvailable,
     isVisible: doc.isVisible,
     isFeatured: doc.isFeatured,
@@ -606,6 +611,11 @@ export function toStoreSettings(doc: SettingsLean): StoreSettings {
       features: Array.isArray(doc.about?.features)
         ? doc.about!.features.map((f) => ({ icon: f?.icon || "leaf", text: f?.text || "" }))
         : [],
+    },
+    offers: {
+      pageTitle: doc.offers?.pageTitle || DEFAULT_OFFERS_CONTENT.pageTitle,
+      pageDescription:
+        doc.offers?.pageDescription || DEFAULT_OFFERS_CONTENT.pageDescription,
     },
   };
 }

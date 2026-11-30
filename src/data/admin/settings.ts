@@ -53,4 +53,9 @@ export const DEFAULT_STORE_SETTINGS: StoreSettings = {
       { icon: "bike", text: "توصيل سريع لكل أنحاء مصر" },
     ],
   },
+  offers: {
+    pageTitle: "أقوى عروض الأكل من روزماري",
+    pageDescription:
+      "استمتع بألذ الأكلات مع خصومات حقيقية على وجبات الكومبو والسندوتشات والبيتزا.",
+  },
 };

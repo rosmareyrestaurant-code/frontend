@@ -11,6 +11,7 @@ import { OfferModel } from "@/models/Offer";
 import { StoreSettingsModel } from "@/models/StoreSettings";
 import { resolveTheme, themeCss, type ThemeColors } from "@/lib/theme";
 import { toPublicBanner, toPublicCategory, toPublicOffer, toPublicProduct } from "@/lib/serialize";
+import { DEFAULT_OFFERS_CONTENT } from "@/lib/offers-content";
 import { DEFAULT_LOGO_URL } from "@/data/siteConfig";
 import { STOREFRONT_TAG } from "@/lib/storefront-tags";
 import type { Category, Product } from "@/types";
@@ -146,17 +147,25 @@ export async function getOffersPageData() {
   cacheTag(STOREFRONT_TAG);
 
   await connectToDatabase();
-  const [offerDocs, productDocs] = await Promise.all([
+  const [offerDocs, productDocs, settingsDoc] = await Promise.all([
     OfferModel.find({ isActive: true }).sort({ sortOrder: 1 }).lean(),
     ProductModel.find(PUBLIC_PRODUCT_FILTER).sort({ menuOrder: 1, createdAt: -1 }).limit(500).lean(),
+    StoreSettingsModel.findOne().select("offers").lean(),
   ]);
 
   const discounted = productDocs
     .map((p) => toPublicProduct(p as unknown as ProductLean))
     .filter((p) => p.originalPrice && p.originalPrice > p.price);
 
+  const offersSettings = (settingsDoc as { offers?: { pageTitle?: string; pageDescription?: string } } | null)?.offers;
+
   return {
     offers: offerDocs.map((o) => toPublicOffer(o as unknown as OfferLean)),
     discounted,
+    content: {
+      pageTitle: offersSettings?.pageTitle || DEFAULT_OFFERS_CONTENT.pageTitle,
+      pageDescription:
+        offersSettings?.pageDescription || DEFAULT_OFFERS_CONTENT.pageDescription,
+    },
   };
 }

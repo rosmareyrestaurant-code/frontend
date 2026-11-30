@@ -38,7 +38,14 @@ export default async function HomePage() {
     link: b.ctaLink || "#pizza",
   }));
 
-  const popular = products.filter((p) => p.isPopular).slice(0, 20);
+  const popular = products
+    .filter((p) => p.isPopular)
+    .sort((a, b) => {
+      const ar = a.popularRank && a.popularRank > 0 ? a.popularRank : 9999;
+      const br = b.popularRank && b.popularRank > 0 ? b.popularRank : 9999;
+      return ar - br;
+    })
+    .slice(0, 20);
 
   // كرت التصنيف وقسم منتجاته تحكمهم منفصلين في لوحة التحكم
   const cardCategories = categories.filter((category) => category.showOnHomeCard !== false);

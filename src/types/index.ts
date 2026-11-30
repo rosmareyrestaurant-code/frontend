@@ -58,6 +58,8 @@ export interface Product {
   image: string;
   category: string;
   isPopular?: boolean;
+  /** ترتيب يدوي داخل سكشن الأكثر طلباً */
+  popularRank?: number;
   sizes?: ProductSize[];
   addons?: ProductAddon[];
 }

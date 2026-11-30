@@ -37,6 +37,14 @@ const aboutSchema = new Schema(
   { _id: false },
 );
 
+const offersSchema = new Schema(
+  {
+    pageTitle: { type: String, default: "" },
+    pageDescription: { type: String, default: "" },
+  },
+  { _id: false },
+);
+
 /**
  * ألوان الهوية: الأساسية إلزامية، والإعدادات المتقدمة اختيارية (فاضية = تُشتق تلقائياً).
  * الألوان HEX فقط، وأحجام نصوص المنتجات أرقام بالـ px داخل حدود آمنة.
@@ -111,6 +119,7 @@ const storeSettingsSchema = new Schema(
     socialLinks: socialLinksSchema,
     galleryImages: [galleryImageSchema],
     about: { type: aboutSchema, default: () => ({}) },
+    offers: { type: offersSchema, default: () => ({}) },
   },
   { timestamps: true },
 );

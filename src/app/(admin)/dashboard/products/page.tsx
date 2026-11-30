@@ -33,6 +33,7 @@ type ProductForm = Omit<AdminProduct, "id" | "createdAt"> & { imagePublicId?: st
 const EMPTY_FORM: ProductForm = {
   name: "", description: "", image: "", imagePublicId: "", category: "pizza",
   price: 0, originalPrice: undefined, cardPrice: "", sizes: [], addons: [],
+  menuOrder: 0, popularRank: 0,
   isAvailable: true, isVisible: true, isFeatured: false,
 };
 /** سعر العرض على الكارت: رقم واحد أو مدى (100 / 100-200) */
@@ -120,7 +121,7 @@ export default function ProductsPage() {
       sizes: (p.sizes ?? []).map(s => ({ ...s })),
       addons: (p.addons ?? []).map(a => ({ ...a })),
       nameEn: p.nameEn, categoryNameAr: p.categoryNameAr, categoryNameEn: p.categoryNameEn,
-      descriptionEn: p.descriptionEn, notes: p.notes, menuOrder: p.menuOrder,
+      descriptionEn: p.descriptionEn, notes: p.notes, menuOrder: p.menuOrder, popularRank: p.popularRank,
       isAvailable: p.isAvailable, isVisible: p.isVisible, isFeatured: p.isFeatured,
     });
     setModalOpen(true);
@@ -635,6 +636,30 @@ export default function ProductsPage() {
                 </div>
               </div>
             ))}
+          </div>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div className="space-y-1.5">
+              <label className="text-xs font-bold text-[var(--color-text-muted)]">ترتيب الظهور في الصفحة الرئيسية والمنيو</label>
+              <input
+                type="number"
+                min={0}
+                value={String(form.menuOrder ?? 0)}
+                onChange={e => setForm(p => ({ ...p, menuOrder: Math.max(0, parseInt(e.target.value, 10) || 0) }))}
+                className="w-full rounded-[12px] border border-[var(--color-control-border)] bg-[var(--color-surface-soft)] px-4 py-2.5 text-[13px] text-[var(--color-text-primary)] focus:border-[var(--color-primary-border)] focus:outline-none"
+              />
+              <p className="text-[10px] text-[var(--color-text-muted)]">رقم أصغر = يظهر أولاً (مثال: 1، 2، 3...)</p>
+            </div>
+            <div className="space-y-1.5">
+              <label className="text-xs font-bold text-[var(--color-text-muted)]">ترتيب الأكثر طلباً</label>
+              <input
+                type="number"
+                min={0}
+                value={String(form.popularRank ?? 0)}
+                onChange={e => setForm(p => ({ ...p, popularRank: Math.max(0, parseInt(e.target.value, 10) || 0) }))}
+                className="w-full rounded-[12px] border border-[var(--color-control-border)] bg-[var(--color-surface-soft)] px-4 py-2.5 text-[13px] text-[var(--color-text-primary)] focus:border-[var(--color-primary-border)] focus:outline-none"
+              />
+              <p className="text-[10px] text-[var(--color-text-muted)]">يُستخدم لو المنتج مميز في سكشن الأكثر طلباً</p>
+            </div>
           </div>
           <div className="flex flex-wrap gap-4">
             {[{ key: "isAvailable", label: "متاح للطلب" }, { key: "isVisible", label: "ظاهر في المنيو" }, { key: "isFeatured", label: "منتج مميز" }].map(({ key, label }) => (

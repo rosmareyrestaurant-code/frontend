@@ -47,6 +47,11 @@ const DEFAULTS: StoreSettings = {
     description: "",
     features: [],
   },
+  offers: {
+    pageTitle: "أقوى عروض الأكل من روزماري",
+    pageDescription:
+      "استمتع بألذ الأكلات مع خصومات حقيقية على وجبات الكومبو والسندوتشات والبيتزا.",
+  },
 };
 
 const fieldClass =
@@ -230,6 +235,8 @@ export default function SettingsPage() {
 
   const updateAbout = <K extends keyof NonNullable<StoreSettings["about"]>>(key: K, value: NonNullable<StoreSettings["about"]>[K]) =>
     setSettings(prev => ({ ...prev, about: { ...(prev.about ?? {}), [key]: value } }));
+  const updateOffers = <K extends keyof NonNullable<StoreSettings["offers"]>>(key: K, value: NonNullable<StoreSettings["offers"]>[K]) =>
+    setSettings(prev => ({ ...prev, offers: { ...(prev.offers ?? {}), [key]: value } }));
   const updateAboutFeature = (idx: number, field: "icon" | "text", value: string) =>
     setSettings(prev => {
       const features = [...(prev.about?.features ?? [])];
@@ -427,9 +434,6 @@ export default function SettingsPage() {
                     placeholder="مثال: مواعيد العمل يومياً من الساعة 10:00 إلى الساعة 02:00"
                     className={`${fieldClass} resize-none`}
                   />
-                  <p className="text-[10px] leading-relaxed text-[var(--color-text-muted)]">
-                    اكتب جملة واحدة فقط. أي رقم(time) داخل الجملة هيظهر بلون مميز في الداشبورد وفي فوتر الموقع.
-                  </p>
                 </div>
 
                 <div className="rounded-[14px] border border-[var(--color-border)] bg-[var(--color-surface-soft)] p-4">
@@ -551,6 +555,28 @@ export default function SettingsPage() {
                     {!(settings.about?.features ?? []).length && (
                       <p className="text-[11px] text-[var(--color-text-muted)]">لا توجد مميزات. أضف ميزة لتظهر تحت وصف صفحة من نحن.</p>
                     )}
+                  </div>
+                </div>
+
+                <div className="border-t border-[var(--color-border-subtle)] pt-5 space-y-4">
+                  <SectionHeader icon={Megaphone} title="صفحة العروض" />
+                  <div className="space-y-4 max-w-3xl">
+                    <InputField
+                      label="عنوان صفحة العروض"
+                      value={settings.offers?.pageTitle ?? ""}
+                      onChange={v => updateOffers("pageTitle", v)}
+                      placeholder="أقوى عروض الأكل من روزماري"
+                    />
+                    <div className="space-y-1.5">
+                      <label className="text-xs font-bold text-[var(--color-text-muted)]">وصف صفحة العروض</label>
+                      <textarea
+                        rows={3}
+                        value={settings.offers?.pageDescription ?? ""}
+                        onChange={e => updateOffers("pageDescription", e.target.value)}
+                        placeholder="اكتب وصف صفحة العروض..."
+                        className={`${fieldClass} resize-none`}
+                      />
+                    </div>
                   </div>
                 </div>
 
