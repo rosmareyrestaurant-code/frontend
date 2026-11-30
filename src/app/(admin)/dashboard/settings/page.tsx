@@ -35,7 +35,7 @@ const DEFAULTS: StoreSettings = {
   estimatedDeliveryTime: "30-45", isStoreOpen: true, closedMessage: "",
   vodafoneCashNumber: "", instapayAccount: "",
   latitude: 0, longitude: 0, googleMapsUrl: "",
-  workingHours: ["الأحد","الاثنين","الثلاثاء","الأربعاء","الخميس","الجمعة","السبت"].map(day => ({ day, isOpen: true, openTime: "10:00", closeTime: "00:00" })),
+  workingHours: [],
   socialLinks: { facebook: "", instagram: "", tiktok: "", whatsapp: "" },
   galleryImages: [],
   about: {
@@ -214,6 +214,10 @@ export default function SettingsPage() {
     setSettings(prev => ({ ...prev, socialLinks: { ...prev.socialLinks, [key]: value } }));
   const updateHour = (idx: number, field: string, value: string | boolean) =>
     setSettings(prev => ({ ...prev, workingHours: prev.workingHours.map((h, i) => i === idx ? { ...h, [field]: value } : h) }));
+  const addHour = () =>
+    setSettings(prev => ({ ...prev, workingHours: [...prev.workingHours, { day: "", isOpen: true, openTime: "10:00", closeTime: "00:00" }] }));
+  const removeHour = (idx: number) =>
+    setSettings(prev => ({ ...prev, workingHours: prev.workingHours.filter((_, i) => i !== idx) }));
 
   const ABOUT_ICON_OPTIONS = [
     { key: "leaf", label: "طازج", Icon: Leaf },
@@ -412,29 +416,68 @@ export default function SettingsPage() {
           {activeTab === "hours" && (
             <div>
               <SectionHeader icon={Clock} title="أوقات العمل" />
-              <div className="space-y-2">
-                {settings.workingHours.map((day, idx) => (
-                  <div key={day.day} className="flex flex-wrap items-center gap-3 rounded-[12px] border border-[var(--color-border)] bg-[var(--color-surface-soft)] px-4 py-3">
-                    <label className="flex w-28 shrink-0 cursor-pointer items-center gap-2">
-                      <input type="checkbox" checked={day.isOpen} onChange={e => updateHour(idx, "isOpen", e.target.checked)} className="h-4 w-4 rounded accent-[var(--color-primary)]" />
-                      <span className="flex items-center gap-1.5 text-[12.5px] font-bold text-[var(--color-text-primary)]">
-                        <span className={`h-1.5 w-1.5 rounded-full ${day.isOpen ? "bg-[#7FA47A]" : "bg-[var(--color-text-muted)]"}`} />
-                        {day.day}
-                      </span>
-                    </label>
-                    {day.isOpen ? (
-                      <div className="flex flex-1 items-center gap-2">
-                        <input type="time" value={day.openTime} onChange={e => updateHour(idx, "openTime", e.target.value)}
-                          className="rounded-[8px] border border-[var(--color-control-border)] bg-[var(--color-surface)] px-3 py-1.5 text-xs text-[var(--color-text-primary)] focus:border-[var(--color-primary-border)] focus:outline-none" />
-                        <span className="text-xs text-[var(--color-text-muted)]">—</span>
-                        <input type="time" value={day.closeTime} onChange={e => updateHour(idx, "closeTime", e.target.value)}
-                          className="rounded-[8px] border border-[var(--color-control-border)] bg-[var(--color-surface)] px-3 py-1.5 text-xs text-[var(--color-text-primary)] focus:border-[var(--color-primary-border)] focus:outline-none" />
-                      </div>
-                    ) : (
-                      <span className="flex-1 text-xs font-medium text-[var(--color-text-muted)]">مغلق</span>
-                    )}
+              <div className="max-w-2xl space-y-3">
+                <p className="text-[11.5px] text-[var(--color-text-muted)]">
+                  أضف فترة أو أكثر تظهر في الفوتر — مثل: <span className="font-bold">يومياً</span> من 10:00 إلى 02:00،
+                  أو <span className="font-bold">السبت - الخميس</span> من 09:00 إلى 00:00.
+                </p>
+
+                {settings.workingHours.length === 0 && (
+                  <div className="rounded-[12px] border border-dashed border-[var(--color-border)] bg-[var(--color-surface-soft)] px-4 py-6 text-center">
+                    <Clock className="mx-auto mb-2 h-8 w-8 text-[var(--color-text-muted)]" />
+                    <p className="text-[12px] font-bold text-[var(--color-text-muted)]">لا توجد فترات عمل بعد</p>
+                    <p className="mt-1 text-[11px] text-[var(--color-text-muted)]">لن تظهر أوقات العمل في الفوتر حتى تضيف فترة واحدة على الأقل</p>
                   </div>
-                ))}
+                )}
+
+                <div className="space-y-2">
+                  {settings.workingHours.map((h, idx) => (
+                    <div key={idx} className="flex flex-wrap items-center gap-3 rounded-[12px] border border-[var(--color-border)] bg-[var(--color-surface-soft)] px-4 py-3">
+                      {/* وصف الفترة */}
+                      <input
+                        type="text"
+                        value={h.day}
+                        onChange={e => updateHour(idx, "day", e.target.value)}
+                        placeholder="مثال: يومياً أو السبت - الخميس"
+                        className="min-w-[140px] flex-[2] rounded-[8px] border border-[var(--color-control-border)] bg-[var(--color-surface)] px-3 py-1.5 text-xs text-[var(--color-text-primary)] placeholder-[var(--color-text-muted)] focus:border-[var(--color-primary-border)] focus:outline-none"
+                      />
+                      {/* من */}
+                      <div className="flex flex-1 items-center gap-2">
+                        <input
+                          type="time"
+                          value={h.openTime}
+                          onChange={e => updateHour(idx, "openTime", e.target.value)}
+                          className="rounded-[8px] border border-[var(--color-control-border)] bg-[var(--color-surface)] px-3 py-1.5 text-xs text-[var(--color-text-primary)] focus:border-[var(--color-primary-border)] focus:outline-none"
+                        />
+                        <span className="text-xs text-[var(--color-text-muted)]">—</span>
+                        <input
+                          type="time"
+                          value={h.closeTime}
+                          onChange={e => updateHour(idx, "closeTime", e.target.value)}
+                          className="rounded-[8px] border border-[var(--color-control-border)] bg-[var(--color-surface)] px-3 py-1.5 text-xs text-[var(--color-text-primary)] focus:border-[var(--color-primary-border)] focus:outline-none"
+                        />
+                      </div>
+                      {/* حذف */}
+                      <button
+                        type="button"
+                        onClick={() => removeHour(idx)}
+                        aria-label="حذف هذه الفترة"
+                        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-[var(--color-control-border)] bg-[var(--color-surface)] text-[var(--color-text-muted)] transition-colors hover:border-[#C25B4F]/40 hover:bg-[#FDECEA] hover:text-[#C25B4F]"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+
+                <button
+                  type="button"
+                  onClick={addHour}
+                  className="flex items-center gap-2 rounded-full border border-[var(--color-primary-border)] bg-[var(--color-primary-soft)] px-4 py-2 text-[12px] font-bold text-[var(--color-primary)] transition-colors hover:bg-[var(--color-primary-soft)]"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  إضافة فترة عمل
+                </button>
               </div>
             </div>
           )}

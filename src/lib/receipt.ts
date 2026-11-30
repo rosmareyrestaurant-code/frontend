@@ -315,21 +315,32 @@ type PrintFrame = {
 };
 
 /**
- * قياس ارتفاع الإيصال الكامل. نقيس body وdocumentElement والجذر لأن body padding
- * جزء من المحتوى المطبوع؛ القياس على الجذر وحده كان يسبب نقص ارتفاع → صفحة ثانية.
- * نضيف هامشَي @page + هامش أمان أكبر ضد تقريب المتصفح واختلاف الخطوط/الطابعة.
+ * قياس ارتفاع الإيصال الكامل لتحديد @page size قبل print().
+ *
+ * المصدر الموثوق الوحيد داخل iframe بارتفاع ثابت (6000px) هو
+ * getBoundingClientRect()، لأنه يقيس العنصر المُصيَّر فعلياً بدون تأثر
+ * بارتفاع الـ viewport.
+ *
+ * body.scrollHeight وhtml.scrollHeight وhtml.getBCR() تُرجع جميعها 6000px
+ * (ارتفاع الـ iframe نفسه) لا ارتفاع المحتوى، لأن html/body يمتدان ليملآ
+ * الـ viewport عند غياب height صريح — وهذا تعريف Chrome لـ scrollHeight:
+ * max(contentHeight, viewportHeight). استخدام MAX معها كان يُرسل
+ * @page { size: 80mm 1595mm } للطابعة بدلاً من ~180mm، فتسحب متراً كاملاً
+ * من الورق الفارغ بعد كل فاتورة.
+ *
+ * نأخذ body.getBCR() كقيمة رئيسية لأنها تشمل body padding (جزء من المحتوى
+ * المطبوع)، مع root.getBCR() كاحتياطي إن كان body غير متاح.
+ * نضيف هامشَي @page + هامش أمان ضد تقريب المتصفح واختلاف الخطوط/الطابعة.
  */
 function measureReceiptHeightMm(doc: Document): number {
   const root = doc.getElementById("receipt-root");
   const body = doc.body;
-  const html = doc.documentElement;
+  // body.getBCR = المحتوى + body padding — المصدر الموثوق داخل iframe viewport ثابت.
+  // root.getBCR = المحتوى وحده — احتياطي لو body غير متاح لأي سبب.
+  // scrollHeight وhtml.getBCR مستبعدة: تُرجع iframe viewport height لا content height.
   const heightPx = Math.max(
     body?.getBoundingClientRect().height ?? 0,
-    body?.scrollHeight ?? 0,
-    html?.getBoundingClientRect().height ?? 0,
-    html?.scrollHeight ?? 0,
     root?.getBoundingClientRect().height ?? 0,
-    root?.scrollHeight ?? 0,
   );
   return Math.ceil((heightPx * 25.4) / 96 + PRINT_PAGE_MARGIN_MM * 2 + 3);
 }

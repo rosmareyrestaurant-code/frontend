@@ -101,7 +101,7 @@ export default function Footer() {
   return (
     <footer id="contact" className="w-full border-t border-[var(--color-border)] bg-[var(--color-page-background)] pb-24 pt-10 text-center text-[var(--color-text-primary)] sm:pt-14 lg:pb-8">
       <div className="mx-auto max-w-[1400px] px-4 sm:px-6 lg:px-8">
-        <div className="grid grid-cols-1 gap-10 pb-10 md:grid-cols-2 lg:grid-cols-[1.4fr_0.8fr_1.1fr_1.1fr] lg:gap-8 lg:pb-12 lg:text-start">
+        <div className={`grid grid-cols-1 gap-10 pb-10 md:grid-cols-2 lg:gap-8 lg:pb-12 lg:text-start ${contact.workingHours.length > 0 ? "lg:grid-cols-[1.4fr_0.8fr_1.1fr_1.1fr]" : "lg:grid-cols-[1.4fr_0.8fr_1.1fr]"}`}>
 
           {/* البراند + واتساب */}
           <div className="flex flex-col items-center lg:items-start">
@@ -197,26 +197,30 @@ export default function Footer() {
             </ul>
           </div>
 
-          {/* أوقات العمل */}
-          <div>
-            <h4 className="mb-4 flex items-center justify-center gap-2 text-sm font-extrabold text-[var(--color-primary)] lg:justify-start">
-              <span aria-hidden="true" className="h-4 w-1 rounded-full bg-[var(--color-primary-border)]" />
-              أوقات العمل
-            </h4>
-            {contact.workingHours.length > 0 ? (
+          {/* أوقات العمل — يظهر فقط لو فيه فترات محفوظة من الداشبورد */}
+          {contact.workingHours.length > 0 && (
+            <div>
+              <h4 className="mb-4 flex items-center justify-center gap-2 text-sm font-extrabold text-[var(--color-primary)] lg:justify-start">
+                <span aria-hidden="true" className="h-4 w-1 rounded-full bg-[var(--color-primary-border)]" />
+                أوقات العمل
+              </h4>
               <ul className="space-y-2 text-[12px] text-[var(--color-text-secondary)]">
-                {contact.workingHours.map((h) => (
-                  <li key={h.day} className="flex items-center justify-center gap-2 lg:justify-start">
+                {contact.workingHours.filter(h => h.isOpen).map((h, i) => (
+                  <li key={`${h.day}-${i}`} className="flex items-center justify-center gap-2 lg:justify-start">
                     <Clock className="h-3.5 w-3.5 shrink-0 text-[var(--color-primary-hover)]" />
-                    <span className="font-bold text-[var(--color-text-primary)]">{h.day}:</span>
-                    <span>{h.isOpen ? `${h.openTime} - ${h.closeTime}` : "مغلق"}</span>
+                    {h.day ? (
+                      <>
+                        <span className="font-bold text-[var(--color-text-primary)]">{h.day}</span>
+                        <span>من {h.openTime} إلى {h.closeTime}</span>
+                      </>
+                    ) : (
+                      <span>يومياً من {h.openTime} إلى {h.closeTime}</span>
+                    )}
                   </li>
                 ))}
               </ul>
-            ) : (
-              <p className="text-[12px] text-[var(--color-text-secondary)]">أوقات العمل غير متاحة حاليًا</p>
-            )}
-          </div>
+            </div>
+          )}
         </div>
 
         <div className="flex flex-col-reverse items-center gap-5 border-t border-[var(--color-border)] pt-6 lg:flex-row lg:items-center lg:justify-between">
