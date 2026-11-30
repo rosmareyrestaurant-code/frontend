@@ -21,7 +21,6 @@ const ROUTE_LABELS: Record<string, string> = {
   "/dashboard/categories": "التصنيفات",
   "/dashboard/offers": "العروض",
   "/dashboard/banners": "البانرات",
-  "/dashboard/popular": "الأكثر طلباً",
   "/dashboard/delivery-zones": "مناطق التوصيل",
   "/dashboard/customers": "العملاء",
   "/dashboard/cashier": "الكاشير",

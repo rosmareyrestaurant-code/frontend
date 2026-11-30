@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import {
   LayoutDashboard, ShoppingBag, Package, Grid3x3,
-  Megaphone, Flame, Star, Users, Settings, LogOut, X, ExternalLink, MapPin,
+  Megaphone, Flame, Users, Settings, LogOut, X, ExternalLink, MapPin,
   UserCog, Palette, TicketPercent,
 } from "lucide-react";
 import { beginAdminLogout } from "@/hooks/useAdminAuth";
@@ -15,7 +15,6 @@ const NAV_ITEMS = [
   { label: "الرئيسية",          href: "/dashboard",            icon: LayoutDashboard, adminOnly: true },
   { label: "الطلبات",            href: "/dashboard/orders",     icon: ShoppingBag },
   { label: "المنتجات",           href: "/dashboard/products",   icon: Package, adminOnly: true },
-  { label: "الأكثر طلباً",       href: "/dashboard/popular",    icon: Star, adminOnly: true },
   { label: "التصنيفات",          href: "/dashboard/categories", icon: Grid3x3, adminOnly: true },
   { label: "البنرات",            href: "/dashboard/banners",    icon: Megaphone, adminOnly: true },
   { label: "العروض الترويجية",   href: "/dashboard/offers",     icon: Flame, adminOnly: true },

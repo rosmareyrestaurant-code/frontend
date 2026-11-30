@@ -650,7 +650,7 @@ export default function ProductsPage() {
               <p className="text-[10px] text-[var(--color-text-muted)]">رقم أصغر = يظهر أولاً (مثال: 1، 2، 3...)</p>
             </div>
             <div className="space-y-1.5">
-              <label className="text-xs font-bold text-[var(--color-text-muted)]">ترتيب الأكثر طلباً</label>
+              <label className="text-xs font-bold text-[var(--color-text-muted)]">ترتيب الظهور في الأكثر طلباً</label>
               <input
                 type="number"
                 min={0}
@@ -658,11 +658,11 @@ export default function ProductsPage() {
                 onChange={e => setForm(p => ({ ...p, popularRank: Math.max(0, parseInt(e.target.value, 10) || 0) }))}
                 className="w-full rounded-[12px] border border-[var(--color-control-border)] bg-[var(--color-surface-soft)] px-4 py-2.5 text-[13px] text-[var(--color-text-primary)] focus:border-[var(--color-primary-border)] focus:outline-none"
               />
-              <p className="text-[10px] text-[var(--color-text-muted)]">يُستخدم لو المنتج مميز في سكشن الأكثر طلباً</p>
+              <p className="text-[10px] text-[var(--color-text-muted)]">رقم أصغر = يظهر أولاً داخل سكشن الأكثر طلباً</p>
             </div>
           </div>
           <div className="flex flex-wrap gap-4">
-            {[{ key: "isAvailable", label: "متاح للطلب" }, { key: "isVisible", label: "ظاهر في المنيو" }, { key: "isFeatured", label: "منتج مميز" }].map(({ key, label }) => (
+            {[{ key: "isAvailable", label: "متاح للطلب" }, { key: "isVisible", label: "ظاهر في المنيو" }, { key: "isFeatured", label: "إظهار في الأكثر طلباً" }].map(({ key, label }) => (
               <label key={key} className="flex cursor-pointer select-none items-center gap-2">
                 <input type="checkbox" checked={(form as unknown as Record<string, boolean>)[key]}
                   onChange={e => setForm(p => ({ ...p, [key]: e.target.checked }))}

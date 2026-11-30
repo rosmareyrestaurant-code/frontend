@@ -18,7 +18,7 @@ import { DEFAULT_STORE_SETTINGS } from "@/data/admin/settings";
 
 const USE_MOCK = false; // الموك معطّل — الواجهة متصلة بالـ API
 
-type Tab = "basic" | "ticker" | "hours" | "social" | "general" | "about" | "account";
+type Tab = "basic" | "ticker" | "hours" | "social" | "general" | "about" | "offers" | "account";
 const TABS: { id: Tab; label: string; icon: React.ElementType }[] = [
   { id: "basic",   label: "المعلومات الأساسية", icon: Store    },
   { id: "ticker",  label: "الشريط العلوي",      icon: Megaphone },
@@ -26,6 +26,7 @@ const TABS: { id: Tab; label: string; icon: React.ElementType }[] = [
   { id: "social",  label: "روابط التواصل",      icon: Share2   },
   { id: "general", label: "إعدادات عامة",       icon: Settings },
   { id: "about",   label: "من نحن",            icon: Info     },
+  { id: "offers",  label: "صفحة العروض",       icon: Flame    },
   { id: "account", label: "حساب الأدمن",        icon: ShieldCheck },
 ];
 
@@ -558,28 +559,6 @@ export default function SettingsPage() {
                   </div>
                 </div>
 
-                <div className="border-t border-[var(--color-border-subtle)] pt-5 space-y-4">
-                  <SectionHeader icon={Megaphone} title="صفحة العروض" />
-                  <div className="space-y-4 max-w-3xl">
-                    <InputField
-                      label="عنوان صفحة العروض"
-                      value={settings.offers?.pageTitle ?? ""}
-                      onChange={v => updateOffers("pageTitle", v)}
-                      placeholder="أقوى عروض الأكل من روزماري"
-                    />
-                    <div className="space-y-1.5">
-                      <label className="text-xs font-bold text-[var(--color-text-muted)]">وصف صفحة العروض</label>
-                      <textarea
-                        rows={3}
-                        value={settings.offers?.pageDescription ?? ""}
-                        onChange={e => updateOffers("pageDescription", e.target.value)}
-                        placeholder="اكتب وصف صفحة العروض..."
-                        className={`${fieldClass} resize-none`}
-                      />
-                    </div>
-                  </div>
-                </div>
-
                 <div className="border-t border-[var(--color-border-subtle)] pt-5 space-y-3">
                   <div className="flex items-center justify-between gap-2">
                     <p className="text-[12.5px] font-black text-[var(--color-text-primary)]">صور صفحة من نحن</p>
@@ -614,6 +593,30 @@ export default function SettingsPage() {
                   {!(settings.galleryImages ?? []).length && (
                     <p className="text-[11px] text-[var(--color-text-muted)]">لا توجد صور. أضف صورًا لتظهر في صفحة من نحن.</p>
                   )}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {activeTab === "offers" && (
+            <div>
+              <SectionHeader icon={Flame} title="صفحة العروض" />
+              <div className="space-y-4 max-w-3xl">
+                <InputField
+                  label="عنوان صفحة العروض"
+                  value={settings.offers?.pageTitle ?? ""}
+                  onChange={v => updateOffers("pageTitle", v)}
+                  placeholder="أقوى عروض الأكل من روزماري"
+                />
+                <div className="space-y-1.5">
+                  <label className="text-xs font-bold text-[var(--color-text-muted)]">وصف صفحة العروض</label>
+                  <textarea
+                    rows={4}
+                    value={settings.offers?.pageDescription ?? ""}
+                    onChange={e => updateOffers("pageDescription", e.target.value)}
+                    placeholder="اكتب وصف صفحة العروض..."
+                    className={`${fieldClass} resize-none`}
+                  />
                 </div>
               </div>
             </div>
