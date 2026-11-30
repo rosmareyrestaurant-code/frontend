@@ -296,8 +296,8 @@ export interface PrintReceiptSignals {
   onAfterPrint?: () => void;
 }
 
-/** مهلة قصيرة لانتظار تجهيز iframe قبل استدعاء print() */
-const PRINT_FRAME_READY_TIMEOUT_MS = 2_000;
+/** مهلة انتظار تجهيز iframe — رُفعت من 2000ms إلى 5000ms لاستيعاب جهاز الكاشير البطيء */
+const PRINT_FRAME_READY_TIMEOUT_MS = 5_000;
 /**
  * مهلة انتظار واحدة لـ afterprint بعد إرسال print() — ليست مؤقت إعادة طباعة.
  * وظيفتها فقط إغلاق الحجز كـ unconfirmed بدل تركه processing لدقيقتين.
