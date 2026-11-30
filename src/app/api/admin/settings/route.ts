@@ -37,7 +37,9 @@ export async function PATCH(req: NextRequest) {
       return badRequest(parsed.error.issues[0]?.message ?? "بيانات غير صحيحة");
 
     await connectToDatabase();
-    const { theme, ...rest } = parsed.data;
+    const { theme, galleryImages, ...rest } = parsed.data;
+    // صفوف الصور الفاضية (إضافة من غير رفع) ما تتخزنش — الحذف الفعلي يوصل ك array فاضي
+    const cleanGalleryImages = galleryImages?.filter((img) => img.src.trim());
     const current = await StoreSettingsModel.findOne().lean();
     // دمج ألوان الهوية بدل ما نستبدل الكائن كله — عشان الإعدادات المتقدمة ما تضيعش
     const nextTheme = theme
@@ -45,7 +47,13 @@ export async function PATCH(req: NextRequest) {
       : undefined;
     const updated = await StoreSettingsModel.findOneAndUpdate(
       {},
-      { $set: { ...rest, ...(nextTheme ? { theme: nextTheme } : {}) } },
+      {
+        $set: {
+          ...rest,
+          ...(cleanGalleryImages ? { galleryImages: cleanGalleryImages } : {}),
+          ...(nextTheme ? { theme: nextTheme } : {}),
+        },
+      },
       { new: true, upsert: true },
     ).lean();
 

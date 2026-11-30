@@ -7,6 +7,7 @@ import {
   Megaphone, Info, Plus, Trash2, ImageIcon, Leaf, ChefHat, Bike, Star, Heart, Award, Flame, UtensilsCrossed,
 } from "lucide-react";
 import ImageUpload from "@/components/admin/shared/ImageUpload";
+import WorkingHoursText from "@/components/common/WorkingHoursText";
 import { useToast } from "@/components/admin/shared/Toast";
 import RecoveryPinModal from "@/components/admin/settings/RecoveryPinModal";
 import { TICKER_ICON_OPTIONS, findTickerIcon, resolveTickerIcon } from "@/lib/ticker";
@@ -36,6 +37,7 @@ const DEFAULTS: StoreSettings = {
   vodafoneCashNumber: "", instapayAccount: "",
   latitude: 0, longitude: 0, googleMapsUrl: "",
   workingHours: [],
+  workingHoursText: "",
   socialLinks: { facebook: "", instagram: "", tiktok: "", whatsapp: "" },
   galleryImages: [],
   about: {
@@ -212,12 +214,6 @@ export default function SettingsPage() {
     setSettings(prev => ({ ...prev, [key]: value }));
   const updateSocial = (key: keyof StoreSettings["socialLinks"], value: string) =>
     setSettings(prev => ({ ...prev, socialLinks: { ...prev.socialLinks, [key]: value } }));
-  const updateHour = (idx: number, field: string, value: string | boolean) =>
-    setSettings(prev => ({ ...prev, workingHours: prev.workingHours.map((h, i) => i === idx ? { ...h, [field]: value } : h) }));
-  const addHour = () =>
-    setSettings(prev => ({ ...prev, workingHours: [...prev.workingHours, { day: "", isOpen: true, openTime: "10:00", closeTime: "00:00" }] }));
-  const removeHour = (idx: number) =>
-    setSettings(prev => ({ ...prev, workingHours: prev.workingHours.filter((_, i) => i !== idx) }));
 
   const ABOUT_ICON_OPTIONS = [
     { key: "leaf", label: "طازج", Icon: Leaf },
@@ -268,7 +264,9 @@ export default function SettingsPage() {
         headers: { "Content-Type": "application/json" }, body: JSON.stringify(settings) });
       const d = await res.json();
       if (d.success) {
-        setSavedSettings(settings);
+        // اعتماد بيانات السيرفر بعد الحفظ عشان أي تنظيف للصور الفاضية ينعكس في الواجهة فوراً
+        setSavedSettings(d.data);
+        setSettings(d.data);
         try { localStorage.setItem("rozmaly:settings-saved", String(Date.now())); } catch {}
         window.dispatchEvent(new Event("rozmaly:settings-saved"));
         showToast("تم حفظ الإعدادات بنجاح", "success");
@@ -416,68 +414,35 @@ export default function SettingsPage() {
           {activeTab === "hours" && (
             <div>
               <SectionHeader icon={Clock} title="أوقات العمل" />
-              <div className="max-w-2xl space-y-3">
-                <p className="text-[11.5px] text-[var(--color-text-muted)]">
-                  أضف فترة أو أكثر تظهر في الفوتر — مثل: <span className="font-bold">يومياً</span> من 10:00 إلى 02:00،
-                  أو <span className="font-bold">السبت - الخميس</span> من 09:00 إلى 00:00.
-                </p>
-
-                {settings.workingHours.length === 0 && (
-                  <div className="rounded-[12px] border border-dashed border-[var(--color-border)] bg-[var(--color-surface-soft)] px-4 py-6 text-center">
-                    <Clock className="mx-auto mb-2 h-8 w-8 text-[var(--color-text-muted)]" />
-                    <p className="text-[12px] font-bold text-[var(--color-text-muted)]">لا توجد فترات عمل بعد</p>
-                    <p className="mt-1 text-[11px] text-[var(--color-text-muted)]">لن تظهر أوقات العمل في الفوتر حتى تضيف فترة واحدة على الأقل</p>
-                  </div>
-                )}
-
-                <div className="space-y-2">
-                  {settings.workingHours.map((h, idx) => (
-                    <div key={idx} className="flex flex-wrap items-center gap-3 rounded-[12px] border border-[var(--color-border)] bg-[var(--color-surface-soft)] px-4 py-3">
-                      {/* وصف الفترة */}
-                      <input
-                        type="text"
-                        value={h.day}
-                        onChange={e => updateHour(idx, "day", e.target.value)}
-                        placeholder="مثال: يومياً أو السبت - الخميس"
-                        className="min-w-[140px] flex-[2] rounded-[8px] border border-[var(--color-control-border)] bg-[var(--color-surface)] px-3 py-1.5 text-xs text-[var(--color-text-primary)] placeholder-[var(--color-text-muted)] focus:border-[var(--color-primary-border)] focus:outline-none"
-                      />
-                      {/* من */}
-                      <div className="flex flex-1 items-center gap-2">
-                        <input
-                          type="time"
-                          value={h.openTime}
-                          onChange={e => updateHour(idx, "openTime", e.target.value)}
-                          className="rounded-[8px] border border-[var(--color-control-border)] bg-[var(--color-surface)] px-3 py-1.5 text-xs text-[var(--color-text-primary)] focus:border-[var(--color-primary-border)] focus:outline-none"
-                        />
-                        <span className="text-xs text-[var(--color-text-muted)]">—</span>
-                        <input
-                          type="time"
-                          value={h.closeTime}
-                          onChange={e => updateHour(idx, "closeTime", e.target.value)}
-                          className="rounded-[8px] border border-[var(--color-control-border)] bg-[var(--color-surface)] px-3 py-1.5 text-xs text-[var(--color-text-primary)] focus:border-[var(--color-primary-border)] focus:outline-none"
-                        />
-                      </div>
-                      {/* حذف */}
-                      <button
-                        type="button"
-                        onClick={() => removeHour(idx)}
-                        aria-label="حذف هذه الفترة"
-                        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-[var(--color-control-border)] bg-[var(--color-surface)] text-[var(--color-text-muted)] transition-colors hover:border-[#C25B4F]/40 hover:bg-[#FDECEA] hover:text-[#C25B4F]"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </button>
-                    </div>
-                  ))}
+              <div className="max-w-2xl space-y-4">
+                <div className="space-y-1.5">
+                  <label htmlFor="working-hours-text" className="text-xs font-bold text-[var(--color-text-muted)]">
+                    جملة أوقات العمل
+                  </label>
+                  <textarea
+                    id="working-hours-text"
+                    rows={3}
+                    value={settings.workingHoursText ?? ""}
+                    onChange={e => update("workingHoursText", e.target.value)}
+                    placeholder="مثال: مواعيد العمل يومياً من الساعة 10:00 إلى الساعة 02:00"
+                    className={`${fieldClass} resize-none`}
+                  />
+                  <p className="text-[10px] leading-relaxed text-[var(--color-text-muted)]">
+                    اكتب جملة واحدة فقط. أي رقم(time) داخل الجملة هيظهر بلون مميز في الداشبورد وفي فوتر الموقع.
+                  </p>
                 </div>
 
-                <button
-                  type="button"
-                  onClick={addHour}
-                  className="flex items-center gap-2 rounded-full border border-[var(--color-primary-border)] bg-[var(--color-primary-soft)] px-4 py-2 text-[12px] font-bold text-[var(--color-primary)] transition-colors hover:bg-[var(--color-primary-soft)]"
-                >
-                  <Plus className="h-3.5 w-3.5" />
-                  إضافة فترة عمل
-                </button>
+                <div className="rounded-[14px] border border-[var(--color-border)] bg-[var(--color-surface-soft)] p-4">
+                  <p className="mb-2 text-[11px] font-black text-[var(--color-text-muted)]">معاينة كما تظهر في الفوتر</p>
+                  {(settings.workingHoursText ?? "").trim() ? (
+                    <WorkingHoursText
+                      text={settings.workingHoursText ?? ""}
+                      className="flex flex-wrap items-center gap-1 text-[13px] font-bold leading-relaxed text-[var(--color-text-primary)]"
+                    />
+                  ) : (
+                    <p className="text-[12px] text-[var(--color-text-muted)]">لن تظهر أوقات العمل في الفوتر حتى تكتب الجملة وتحفظها.</p>
+                  )}
+                </div>
               </div>
             </div>
           )}
@@ -606,8 +571,15 @@ export default function SettingsPage() {
                             <Trash2 className="h-3.5 w-3.5" />
                           </button>
                         </div>
-                        <ImageUpload value={img.src} onChange={url => updateGalleryImage(idx, "src", url)}
-                          label="" hint="صورة المعرض" folder="rozmaly/about" previewClassName="aspect-[4/3]" />
+                        <ImageUpload
+                          value={img.src}
+                          onChange={(url) => {
+                            // زر الحذف داخل ImageUpload بيرسل رابط فاضي — نحذف الصف كله بدل ما نحفظ صف فاضي
+                            if (!url) removeGalleryImage(idx);
+                            else updateGalleryImage(idx, "src", url);
+                          }}
+                          label="" hint="صورة المعرض" folder="rozmaly/about" previewClassName="aspect-[4/3]"
+                        />
                         <input type="text" value={img.alt} onChange={e => updateGalleryImage(idx, "alt", e.target.value)} placeholder="وصف الصورة (اختياري)"
                           className={fieldClass} />
                       </div>

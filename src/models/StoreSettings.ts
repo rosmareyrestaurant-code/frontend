@@ -107,6 +107,7 @@ const storeSettingsSchema = new Schema(
     longitude: { type: Number, default: 0 },
     googleMapsUrl: { type: String, default: "" },
     workingHours: [workingHourSchema],
+    workingHoursText: { type: String, default: "" },
     socialLinks: socialLinksSchema,
     galleryImages: [galleryImageSchema],
     about: { type: aboutSchema, default: () => ({}) },

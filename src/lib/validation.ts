@@ -472,6 +472,7 @@ export const storeSettingsSchema = z.object({
   longitude: z.number().optional(),
   googleMapsUrl: z.string().trim().optional(),
   workingHours: z.array(workingHourSchema).optional(),
+  workingHoursText: z.string().trim().max(200, "جملة أوقات العمل طويلة جداً").optional(),
   socialLinks: socialLinksSchema.optional(),
   galleryImages: z.array(galleryImageSchema).optional(),
   about: aboutSchema.optional(),

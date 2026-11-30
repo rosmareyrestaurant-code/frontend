@@ -30,6 +30,7 @@ import {
   isHexColor,
   normalizeProductFontSize,
 } from "@/lib/theme";
+import { workingHoursToSentence } from "@/lib/working-hours";
 
 /* ─── أشكال الـ lean docs (تطابق المخططات) ───────────────────────── */
 interface ProductLean {
@@ -214,6 +215,7 @@ interface SettingsLean {
   longitude: number;
   googleMapsUrl: string;
   workingHours: { day: string; isOpen: boolean; openTime: string; closeTime: string }[];
+  workingHoursText?: string;
   socialLinks: { facebook: string; instagram: string; tiktok: string; whatsapp: string };
   galleryImages: { src: string; alt: string }[];
   about?: {
@@ -592,6 +594,8 @@ export function toStoreSettings(doc: SettingsLean): StoreSettings {
     longitude: doc.longitude,
     googleMapsUrl: doc.googleMapsUrl,
     workingHours: doc.workingHours,
+    workingHoursText:
+      doc.workingHoursText ?? workingHoursToSentence(doc.workingHours),
     socialLinks: doc.socialLinks,
     galleryImages: doc.galleryImages,
     about: {

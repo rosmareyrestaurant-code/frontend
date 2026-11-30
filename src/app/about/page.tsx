@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { ArrowLeft, Award, Bike, ChefHat, Clock, Flame, Heart, Leaf, ShieldCheck, Star, UtensilsCrossed } from "lucide-react";
 import StackedGallery from "@/components/about/StackedGallery";
-import { GALLERY_IMAGES } from "@/data/aboutData";
+import type { GalleryImage } from "@/data/aboutData";
 
 type AboutFeature = { icon?: string; text?: string };
 type AboutContent = {
@@ -41,14 +41,21 @@ const FEATURE_ICONS: Record<string, React.ElementType> = {
 };
 
 export default function AboutPage() {
-  const [gallery, setGallery] = useState(GALLERY_IMAGES);
+  const [gallery, setGallery] = useState<GalleryImage[]>([]);
   const [about, setAbout] = useState<AboutContent>(DEFAULT_ABOUT);
 
   useEffect(() => {
-    fetch("/api/settings/public").then(r => r.json()).then(d => {
+    fetch("/api/settings/public", { cache: "no-store" }).then(r => r.json()).then(d => {
       if (d.success) {
         const s = d.data;
-        if (Array.isArray(s.galleryImages) && s.galleryImages.length) setGallery(s.galleryImages);
+        // احترم المصفوفة الفاضية — الصور المحذوفة ما ترجعش تظهر بعد refresh
+        if (Array.isArray(s.galleryImages)) {
+          setGallery(
+            s.galleryImages
+              .filter((img: GalleryImage) => Boolean(img?.src))
+              .map((img: GalleryImage) => ({ src: img.src, alt: img.alt ?? "" })),
+          );
+        }
         if (s.about && typeof s.about === "object") setAbout({ ...DEFAULT_ABOUT, ...s.about });
       }
     }).catch(() => {});
@@ -114,7 +121,10 @@ export default function AboutPage() {
             </div>
 
             <div className="order-2">
-              <StackedGallery images={gallery} />
+              <StackedGallery
+                key={gallery.map((img) => img.src).join("|")}
+                images={gallery}
+              />
             </div>
           </div>
         </div>

@@ -37,6 +37,7 @@ export async function GET(_req: NextRequest) {
         longitude: 0,
         googleMapsUrl: "",
         workingHours: [],
+        workingHoursText: "",
         socialLinks: { facebook: "", instagram: "", tiktok: "", whatsapp: "" },
         galleryImages: [],
         about: {

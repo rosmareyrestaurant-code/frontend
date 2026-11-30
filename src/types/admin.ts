@@ -325,6 +325,8 @@ export interface StoreSettings {
     openTime: string;
     closeTime: string;
   }[];
+  /** جملة واحدة لأوقات العمل يُدخلها الأدمن وتظهر في الفوتر مع تلوين الساعات */
+  workingHoursText?: string;
   socialLinks: {
     facebook: string;
     instagram: string;

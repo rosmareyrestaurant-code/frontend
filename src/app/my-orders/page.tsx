@@ -225,9 +225,6 @@ export default function MyOrdersPage() {
               <ShoppingBag className="h-6 w-6" />
             </div>
             <h2 className="mt-4 text-base font-black text-[var(--color-text-primary)]">مافيش طلبات سابقة</h2>
-            <p className="mx-auto mt-1.5 max-w-xs text-[12px] font-semibold leading-relaxed text-[var(--color-text-secondary)]">
-              أول ما تعمل طلب من الجهاز ده هيتسجل هنا وتقدر ترجع تشوف تفاصيله في أي وقت.
-            </p>
             <Link
               href="/menu"
               className="mt-5 inline-flex items-center gap-2 rounded-full bg-[var(--color-primary)] px-5 py-2.5 text-[12px] font-bold text-[var(--color-on-primary)] transition-colors hover:bg-[var(--color-primary-hover)]"

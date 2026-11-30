@@ -29,6 +29,7 @@ export const DEFAULT_STORE_SETTINGS: StoreSettings = {
     { day: "الجمعة",   isOpen: true,  openTime: "12:00", closeTime: "01:00" },
     { day: "السبت",    isOpen: true,  openTime: "10:00", closeTime: "01:00" },
   ],
+  workingHoursText: "مواعيد العمل يومياً من الساعة 10:00 إلى الساعة 02:00",
   socialLinks: {
     facebook:  "https://facebook.com/rosemary",
     instagram: "https://instagram.com/rosemary",
