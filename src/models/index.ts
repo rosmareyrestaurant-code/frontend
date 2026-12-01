@@ -7,6 +7,7 @@ export { ProductModel as Product } from "./Product";
 export { OrderModel as Order } from "./Order";
 export { BannerModel as Banner } from "./Banner";
 export { OfferModel as Offer } from "./Offer";
+export { ReviewModel as Review } from "./Review";
 export { StoreSettingsModel as StoreSettings } from "./StoreSettings";
 export { DeliveryZoneModel as DeliveryZone } from "./DeliveryZone";
 export { CouponModel as Coupon } from "./Coupon";

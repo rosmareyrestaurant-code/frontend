@@ -7,12 +7,16 @@ import Image from "next/image";
 import Link from "next/link";
 import {
   CheckCircle2, Clock, MapPin, Phone, User, StickyNote,
-  ShoppingBag, ArrowLeft, Loader2, Truck, Copy, Check,
+  ShoppingBag, ArrowLeft, Loader2, Truck, Copy, Check, Star,
 } from "lucide-react";
 import { readLastOrder, readCurrentOrder } from "@/lib/clientStorage";
 import { reverseGeocode } from "@/lib/geocode";
 import { useStoreToast } from "@/components/common/StoreToast";
+import ReviewPromptModal from "@/components/common/ReviewPromptModal";
 import type { Order, PublicOrder } from "@/types";
+
+/** منع ظهور موديل التقييم مرة أخرى بعد إرساله أو إغلاقه لهذا الطلب */
+const REVIEW_PROMPT_DONE_KEY = "rozmaly_review_prompt_done";
 
 function formatDate(iso: string): string {
   try {
@@ -73,6 +77,10 @@ function OrderConfirmationInner() {
   const [error, setError] = useState("");
   const [copied, setCopied] = useState(false);
   const [resolvedAddress, setResolvedAddress] = useState<string | null>(null);
+  const [reviewToken, setReviewToken] = useState("");
+  const [reviewCustomerName, setReviewCustomerName] = useState("");
+  const [showReviewModal, setShowReviewModal] = useState(false);
+  const [canReview, setCanReview] = useState(false);
 
   useEffect(() => {
     async function loadOrder() {
@@ -81,6 +89,7 @@ function OrderConfirmationInner() {
 
       // بعدين من sessionStorage اللي بيكتبه placeOrderAsync
       if (!token) token = readLastOrder()?.accessToken ?? "";
+      if (token) setReviewToken(token);
 
       if (token) {
         try {
@@ -108,6 +117,32 @@ function OrderConfirmationInner() {
     }
     loadOrder();
   }, [searchParams]);
+
+  /* التقييم يظهر تلقائياً بعد أول طلب فقط — ويُمنع من الظهور مرة ثانية */
+  useEffect(() => {
+    if (!reviewToken) return;
+    if (window.localStorage.getItem(REVIEW_PROMPT_DONE_KEY) === reviewToken) return;
+
+    let cancelled = false;
+    fetch(`/api/reviews/eligibility?token=${encodeURIComponent(reviewToken)}`, { cache: "no-store" })
+      .then((res) => res.json())
+      .then((data) => {
+        if (cancelled || !data?.success || !data.data?.eligible) return;
+        setReviewCustomerName(typeof data.data.customerName === "string" ? data.data.customerName : "");
+        setCanReview(true);
+        setShowReviewModal(true);
+      })
+      .catch(() => {
+        /* فشل الفحص لا يوقف عرض تأكيد الطلب */
+      });
+    return () => { cancelled = true; };
+  }, [reviewToken]);
+
+  const completeReviewPrompt = () => {
+    if (reviewToken) window.localStorage.setItem(REVIEW_PROMPT_DONE_KEY, reviewToken);
+    setShowReviewModal(false);
+    setCanReview(false);
+  };
 
   /* تحويل إحداثيات GPS لعنوان مقروء بدل إظهار أرقام الإحداثيات */
   useEffect(() => {
@@ -282,6 +317,15 @@ function OrderConfirmationInner() {
               <Link href="/" className="inline-flex items-center gap-2 rounded-xl bg-emerald-500 px-5 py-2.5 text-sm font-bold text-white hover:bg-emerald-600 transition-colors">
                 <span>العودة للرئيسية</span><ArrowLeft className="h-4 w-4" />
               </Link>
+              {canReview && (
+                <button
+                  type="button"
+                  onClick={() => setShowReviewModal(true)}
+                  className="inline-flex items-center gap-2 rounded-xl border border-[var(--color-primary-border)] bg-[var(--color-primary-soft)] px-5 py-2.5 text-sm font-bold text-[var(--color-primary)] transition-colors hover:bg-[var(--color-primary-border)]/20"
+                >
+                  <span>قيّم تجربتك</span><Star className="h-4 w-4" />
+                </button>
+              )}
             </div>
           </div>
         )}
@@ -290,6 +334,14 @@ function OrderConfirmationInner() {
           <ShoppingBag className="h-4 w-4" /><span>تصفح باقي الوجبات</span>
         </Link>
       </div>
+
+      <ReviewPromptModal
+        isOpen={showReviewModal}
+        accessToken={reviewToken}
+        customerName={reviewCustomerName}
+        onClose={completeReviewPrompt}
+        onSubmitted={() => setCanReview(false)}
+      />
     </div>
   );
 }

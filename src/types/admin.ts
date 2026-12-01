@@ -246,6 +246,21 @@ export interface AdminOffer {
   createdAt?: string;
 }
 
+// ─── تقييم الأدمن (مراجعة تقييمات العملاء) ─────────────────────────
+export type ReviewStatus = "pending" | "approved" | "rejected";
+
+export interface AdminReview {
+  id: string;
+  orderNumber: string;
+  customerName: string;
+  customerPhone: string;
+  rating: number;
+  comment: string;
+  status: ReviewStatus;
+  createdAt?: string;
+  reviewedAt?: string;
+}
+
 // ─── كوبون خصم الأدمن ──────────────────────────────────────────────
 export interface AdminCoupon {
   id: string;

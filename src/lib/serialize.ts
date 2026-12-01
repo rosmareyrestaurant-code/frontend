@@ -9,6 +9,7 @@ import type {
   ProductSize,
   ProductAddon,
   Category,
+  PublicReview,
 } from "@/types";
 import type {
   AdminProduct,
@@ -16,6 +17,8 @@ import type {
   AdminBanner,
   BannerPosition,
   AdminOffer,
+  AdminReview,
+  ReviewStatus,
   AdminCoupon,
   AdminOrder,
   AdminCustomer,
@@ -238,7 +241,24 @@ interface ZoneLean {
   note?: string;
 }
 
+interface ReviewLean {
+  _id: { toString(): string };
+  orderNumber: string;
+  customerName: string;
+  customerPhone: string;
+  rating: number;
+  comment?: string;
+  status?: ReviewStatus;
+  createdAt?: string | Date;
+  reviewedAt?: string | Date | null;
+}
+
 const id = (v: { toString(): string }) => String(v);
+
+const toIso = (value: string | Date | null | undefined): string | undefined => {
+  if (!value) return undefined;
+  return value instanceof Date ? value.toISOString() : new Date(value).toISOString();
+};
 
 /* ─── المنتجات ───────────────────────────────────────────────────── */
 export function toPublicProduct(doc: ProductLean): Product {
@@ -383,6 +403,31 @@ export function toAdminOffer(doc: OfferLean): AdminOffer {
     sortOrder: doc.sortOrder,
     isActive: doc.isActive,
     createdAt: doc.createdAt,
+  };
+}
+
+/* ─── تقييمات العملاء ────────────────────────────────────────────── */
+export function toPublicReview(doc: ReviewLean): PublicReview {
+  return {
+    id: id(doc._id),
+    customerName: doc.customerName,
+    rating: doc.rating,
+    comment: doc.comment ?? "",
+    createdAt: toIso(doc.createdAt) ?? new Date().toISOString(),
+  };
+}
+
+export function toAdminReview(doc: ReviewLean): AdminReview {
+  return {
+    id: id(doc._id),
+    orderNumber: doc.orderNumber,
+    customerName: doc.customerName,
+    customerPhone: doc.customerPhone,
+    rating: doc.rating,
+    comment: doc.comment ?? "",
+    status: doc.status ?? "pending",
+    createdAt: toIso(doc.createdAt),
+    reviewedAt: toIso(doc.reviewedAt),
   };
 }
 

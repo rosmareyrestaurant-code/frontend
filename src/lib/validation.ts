@@ -158,6 +158,20 @@ export const createOfferSchema = z.object({
 });
 export const updateOfferSchema = z.object(baseOfferFields).partial();
 
+/* ─── تقييمات العملاء ────────────────────────────────────────────── */
+/** التقييم يُرسل برمز ملكية أول طلب فقط، والاسم/الهاتف يُقرآن من الطلب على السيرفر */
+export const createReviewSchema = z.object({
+  accessToken: z.string().trim().min(10, "معرّف الطلب غير صالح"),
+  rating: z.number().int().min(1, "اختر تقييماً من نجمة واحدة على الأقل").max(5, "التقييم 5 نجوم كحد أقصى"),
+  comment: z.string().trim().max(500, "التقييم طويل جداً (500 حرف كحد أقصى)").optional().default(""),
+});
+
+export const reviewModerationSchema = z.object({
+  status: z.enum(["approved", "rejected"], {
+    message: "القرار يجب أن يكون موافقة أو رفضاً",
+  }),
+});
+
 /* ─── مناطق التوصيل ──────────────────────────────────────────────── */
 const baseDeliveryZoneFields = {
   name: z.string().trim().min(1, "اسم المنطقة مطلوب"),

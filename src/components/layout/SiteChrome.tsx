@@ -5,6 +5,7 @@ import Header from "@/components/layout/Header";
 import DeliveryTicker from "@/components/layout/DeliveryTicker";
 import PageBreadcrumbs from "@/components/layout/PageBreadcrumbs";
 import Footer from "@/components/layout/Footer";
+import ReviewsSection from "@/components/layout/ReviewsSection";
 import MobileBottomNav from "@/components/layout/MobileBottomNav";
 import { ShopProvider } from "@/context/ShopContext";
 import CartDrawer from "@/components/common/CartDrawer";
@@ -43,6 +44,7 @@ export default function SiteChrome({
           </div>
         </div>
         <div className="flex-1 pb-16 lg:pb-0">{children}</div>
+        <ReviewsSection />
         <Footer />
         <MobileBottomNav />
         <FloatingWhatsApp />

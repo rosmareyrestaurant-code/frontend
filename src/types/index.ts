@@ -12,6 +12,15 @@ export interface ApiResponse<T = unknown> {
 
 export type ArabicDirection = "rtl" | "ltr";
 
+/** تقييم معتمد كما يظهر للزوار — لا يحتوي على أي بيانات خاصة بالطلب */
+export interface PublicReview {
+  id: string;
+  customerName: string;
+  rating: number;
+  comment: string;
+  createdAt: string;
+}
+
 /* ─── التصنيفات ─────────────────────────────────────────────────── */
 export interface Category {
   id: string;

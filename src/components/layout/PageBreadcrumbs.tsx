@@ -23,6 +23,7 @@ const ROUTE_LABELS: Record<string, string> = {
   "/dashboard/banners": "البانرات",
   "/dashboard/delivery-zones": "مناطق التوصيل",
   "/dashboard/customers": "العملاء",
+  "/dashboard/reviews": "التقييمات",
   "/dashboard/cashier": "الكاشير",
   "/dashboard/theme": "هوية الموقع",
   "/dashboard/settings": "الإعدادات",

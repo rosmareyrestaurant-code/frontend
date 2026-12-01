@@ -18,6 +18,7 @@ const PAGE_TITLES: Record<string, string> = {
   "/dashboard/banners":    "إدارة البنرات",
   "/dashboard/offers":     "إدارة العروض الترويجية",
   "/dashboard/customers":  "إدارة العملاء",
+  "/dashboard/reviews":    "إدارة التقييمات",
   "/dashboard/delivery-zones": "مناطق التوصيل",
   "/dashboard/cashier":    "حساب الكاشير",
   "/dashboard/theme":      "هوية الموقع والألوان",
