@@ -34,7 +34,7 @@ export default function ReviewsSection() {
   if (reviews.length === 0) return null;
 
   return (
-    <section aria-labelledby="reviews-section-title" className="w-full border-t border-[var(--color-border)] bg-[var(--color-surface)] py-12 sm:py-16">
+    <section aria-labelledby="reviews-section-title" className="w-full border-t border-[var(--color-border)] bg-[var(--color-page-background)] py-12 sm:py-16">
       <div className="mx-auto max-w-[1400px] px-4 sm:px-6 lg:px-8">
         <div className="mx-auto max-w-xl text-center">
           <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--color-primary-border)] bg-[var(--color-primary-soft)] px-3 py-1 text-[11px] font-black text-[var(--color-primary)]">
@@ -52,7 +52,7 @@ export default function ReviewsSection() {
           {reviews.map((review) => (
             <article
               key={review.id}
-              className="group relative flex flex-col overflow-hidden rounded-[22px] border border-[var(--color-border)] bg-[var(--color-page-background)] p-5 transition-all duration-300 hover:-translate-y-1 hover:border-[var(--color-primary-border)] hover:shadow-lg sm:p-6"
+              className="group relative flex flex-col overflow-hidden rounded-[20px] border border-[var(--color-border)] bg-[var(--color-surface)] p-5 shadow-sm transition-all duration-300 hover:-translate-y-0.5 hover:border-[var(--color-primary-border)] hover:shadow-[0_8px_24px_-10px_rgba(80,96,77,0.18)] sm:p-6"
             >
               <Quote className="absolute -left-2 -top-2 h-14 w-14 text-[var(--color-primary)]/10 transition-colors group-hover:text-[var(--color-primary)]/20" />
 

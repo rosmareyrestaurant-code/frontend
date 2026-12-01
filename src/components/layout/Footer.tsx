@@ -167,9 +167,9 @@ export default function Footer() {
           {hasHours && (
             <div className="text-center sm:text-start">
               <h4 className="mb-4 text-sm font-extrabold text-[var(--color-primary)]">أوقات العمل</h4>
-              <p className="flex items-start justify-center gap-2.5 text-[13px] leading-7 text-[var(--color-text-secondary)] sm:justify-start">
-                <Clock className="mt-1 h-4 w-4 shrink-0 text-[var(--color-primary)]" />
-                <WorkingHoursText text={contact.workingHoursText} />
+              <p className="flex items-center justify-center gap-2.5 text-[13px] text-[var(--color-text-secondary)] sm:justify-start">
+                <Clock className="h-4 w-4 shrink-0 text-[var(--color-primary)]" />
+                <WorkingHoursText text={contact.workingHoursText} className="whitespace-nowrap" />
               </p>
             </div>
           )}

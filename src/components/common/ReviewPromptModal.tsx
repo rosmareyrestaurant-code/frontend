@@ -97,7 +97,7 @@ export default function ReviewPromptModal({
             قيّم تجربتك مع روزماري
           </h2>
           <p className="mx-auto mt-2 max-w-xs text-xs leading-6 text-[var(--color-text-muted)]">
-            شكراً لأنك جرّبتنا لأول مرة. رأيك يساعدنا نقدّم لك ولغيرك تجربة أفضل.
+            آراء حقيقية من عملاء روزماري نشاركها معاً فقط
           </p>
           {customerName && (
             <p className="mt-1 text-[11px] font-bold text-[var(--color-primary)]">{customerName}</p>
