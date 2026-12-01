@@ -9,9 +9,9 @@ const reviewSchema = new Schema(
   {
     orderId: { type: Schema.Types.ObjectId, ref: "Order", required: true, index: true },
     orderNumber: { type: String, required: true },
-    /** نفس رمز ملكية الطلب — لا يُعرض للزوار */
-    accessToken: { type: String, required: true, index: true },
-    customerPhone: { type: String, required: true, index: true },
+    /** نفس رمز ملكية الطلب — لا يُعرض للزوار. الفهرس الفريد مُعرّف أسفل المخطط */
+    accessToken: { type: String, required: true },
+    customerPhone: { type: String, required: true },
     customerName: { type: String, required: true },
     rating: { type: Number, required: true, min: 1, max: 5 },
     comment: { type: String, default: "" },
