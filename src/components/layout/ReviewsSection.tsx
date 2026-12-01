@@ -37,11 +37,8 @@ export default function ReviewsSection() {
     <section aria-labelledby="reviews-section-title" className="w-full border-t border-[var(--color-border)] bg-[var(--color-page-background)] py-12 sm:py-16">
       <div className="mx-auto max-w-[1400px] px-4 sm:px-6 lg:px-8">
         <div className="mx-auto max-w-xl text-center">
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--color-primary-border)] bg-[var(--color-primary-soft)] px-3 py-1 text-[11px] font-black text-[var(--color-primary)]">
-            <Star className="h-3.5 w-3.5 fill-current" /> آراء حقيقية من عملائنا
-          </span>
-          <h2 id="reviews-section-title" className="mt-3 text-2xl font-black text-[var(--color-text-primary)] sm:text-3xl">
-            قصص من طاولة روزماري
+          <h2 id="reviews-section-title" className="text-2xl font-black text-[var(--color-text-primary)] sm:text-3xl">
+            قصص من مطعم روزماري
           </h2>
           <p className="mt-2 text-[13px] leading-6 text-[var(--color-text-muted)]">
             كلمات بسيطة من عملاء جرّبوا الطعم والخدمة — نشاركها معكم بعد مراجعتها.
