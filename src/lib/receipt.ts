@@ -77,23 +77,32 @@ function fulfillmentText(order: AdminOrder): string {
 }
 
 function itemsTable(order: AdminOrder, withPrices: boolean): string {
+  /** اختصار أسماء الأحجام الشائعة لتوفير مساحة في الإيصال */
+  const abbreviateSize = (name: string): string => {
+    const map: Record<string, string> = { "كبير": "ك", "وسط": "و", "صغير": "ص" };
+    return map[name.trim()] ?? name;
+  };
+
+  const colCount = withPrices ? 4 : 2;
+
   const itemRows = order.items
     .map((item) => {
       const extras: string[] = [];
-      if (item.selectedSize) extras.push(item.selectedSize.name);
+      if (item.selectedSize) extras.push(abbreviateSize(item.selectedSize.name));
       if (item.selectedAddons?.length) {
         extras.push(item.selectedAddons.map((a) => a.name).join(" + "));
       }
       const suffix = extras.length
         ? `<div class="small">(${escapeHtml(extras.join(" - "))})</div>`
         : "";
-      const notes = item.notes
-        ? `<div class="small">${escapeHtml(item.notes)}</div>`
+      // ملحوظة الصنف تظهر في نسخة المطبخ فقط (withPrices=false) — الكاشير لا يحتاجها
+      const noteRow = (!withPrices && item.notes)
+        ? `<tr><td class="item-note" colspan="${colCount}">${escapeHtml(item.notes)}</td></tr>`
         : "";
-      const name = `<td class="name"><span class="item-name">${escapeHtml(item.productName)}</span>${suffix}${notes}</td>`;
+      const name = `<td class="name"><span class="item-name">${escapeHtml(item.productName)}</span>${suffix}</td>`;
 
       if (!withPrices) {
-        return `<tr><td class="qty">${item.quantity}</td>${name}</tr>`;
+        return `<tr><td class="qty">${item.quantity}</td>${name}</tr>${noteRow}`;
       }
       const total = item.itemTotal ?? item.price * item.quantity;
       return `<tr>
@@ -101,7 +110,7 @@ function itemsTable(order: AdminOrder, withPrices: boolean): string {
         ${name}
         <td class="price">${item.price}</td>
         <td class="amount">${total}</td>
-      </tr>`;
+      </tr>${noteRow}`;
     })
     .join("");
 
@@ -254,6 +263,7 @@ export function buildReceiptHtml(order: AdminOrder): string {
   td.amount { width: 18mm; text-align: left; font-weight: 900; font-variant-numeric: tabular-nums; }
   .kitchen-table td.qty { width: 14mm; }
   .small { font-size: 13px; font-weight: 700; line-height: 1.5; margin-top: 1mm; overflow-wrap: anywhere; }
+  .item-note { font-size: 13px; font-weight: 700; color: #000; padding: 1mm 1mm 2.2mm; border-bottom: 1.5px solid #000; line-height: 1.5; overflow-wrap: anywhere; word-break: break-word; }
   .notes { border: 2px solid #000; padding: 2.2mm; margin-top: 3mm; }
   .notes-title { font-size: 14px; font-weight: 900; line-height: 1.4; }
   .notes-text { font-size: 14px; font-weight: 800; line-height: 1.55; overflow-wrap: anywhere; }
