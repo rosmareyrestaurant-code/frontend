@@ -32,7 +32,7 @@ export function Pagination({
   }
 
   return (
-    <div className="flex items-center justify-between border-t border-[var(--color-border-subtle)] pt-4">
+    <div className="admin-pagination flex items-center justify-between border-t border-[var(--color-border-subtle)] pt-4">
       {totalItems && start && end ? (
         <span className="text-[11px] font-semibold text-[var(--color-text-muted)]">
           {start}–{end} من {totalItems}

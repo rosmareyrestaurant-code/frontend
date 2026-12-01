@@ -66,7 +66,7 @@ export default function RecoveryPinModal({
   if (!open) return null;
 
   return createPortal(
-    <div className="fixed inset-0 z-[90] flex items-center justify-center p-4" dir="rtl">
+    <div className="admin-modal-backdrop fixed inset-0 z-[90] flex items-center justify-center p-4" dir="rtl">
       <div
         className="absolute inset-0 bg-[var(--color-text-primary)]/45 backdrop-blur-[2px]"
         onClick={() => { if (!saving) onClose(); }}
@@ -77,7 +77,7 @@ export default function RecoveryPinModal({
         role="dialog"
         aria-modal="true"
         aria-label="رمز استعادة كلمة المرور"
-        className="relative w-full max-w-[380px] overflow-hidden rounded-[22px] border border-[var(--color-border)] bg-[var(--color-surface-soft)] shadow-[0_24px_60px_-20px_rgba(38,53,43,0.45)]"
+        className="admin-modal-card relative w-full max-w-[380px] overflow-hidden rounded-[22px] border border-[var(--color-border)] bg-[var(--color-surface-soft)] shadow-[0_24px_60px_-20px_rgba(38,53,43,0.45)]"
       >
         <div className="flex items-center justify-between gap-3 border-b border-[var(--color-border)] px-5 py-4">
           <h2 className="flex items-center gap-2 text-[14px] font-black text-[var(--color-text-primary)]">
@@ -95,7 +95,7 @@ export default function RecoveryPinModal({
           </button>
         </div>
 
-        <div className="space-y-4 px-5 py-5">
+        <div className="admin-modal-body space-y-4 px-5 py-5">
           <div className="space-y-1.5">
             <label
               className="block text-xs font-bold text-[var(--color-text-muted)]"
@@ -128,7 +128,7 @@ export default function RecoveryPinModal({
           )}
         </div>
 
-        <div className="flex items-center gap-2.5 border-t border-[var(--color-border)] bg-[var(--color-surface)] px-5 py-4">
+        <div className="admin-modal-footer flex items-center gap-2.5 border-t border-[var(--color-border)] bg-[var(--color-surface)] px-5 py-4">
           <button
             type="button"
             onClick={submit}

@@ -516,3 +516,235 @@ header [class*="group-hover:text-white"] { color: var(--color-text-primary) !imp
 }
 [data-sonner-toast] [data-close-button]:hover { background: color-mix(in srgb, var(--color-close-icon) 12%, transparent); }
 [data-sonner-toast] [data-close-button] svg { width: 16px; height: 16px; }
+
+/* ============================================================
+   6. لوحة التحكم على الموبايل — تنسيق فقط بدون أي تغيير في المنطق
+   (الديسكتوب يفضل زي ما هو: كل القواعد جوّه media queries)
+   ============================================================ */
+
+@media (max-width: 1023.98px) {
+  .admin-shell {
+    height: 100dvh;
+  }
+
+  .admin-main {
+    /* مساحة للشريط السفلي + منطقة الآيفون الآمنة */
+    padding-bottom: calc(5.5rem + env(safe-area-inset-bottom));
+  }
+
+  .admin-topbar {
+    height: 64px;
+  }
+
+  /* القائمة الكاملة بقت في زر «المزيد» بالشريط السفلي */
+  .admin-menu-button {
+    display: none;
+  }
+
+  .admin-shell .scrollbar-none {
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+  }
+  .admin-shell .scrollbar-none::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+@media (max-width: 639.98px) {
+  /* إشعارات التوب بار: عرض كامل بدل الـ 320px الثابتة */
+  .admin-notifications-popover {
+    position: fixed;
+    inset-inline: 1rem;
+    top: calc(64px + 0.5rem);
+    width: auto;
+    max-width: none;
+    max-height: calc(100dvh - 72px - env(safe-area-inset-bottom));
+    overflow-y: auto;
+    border-radius: 18px;
+  }
+
+  /* كل المودالات تتعامل كـ Bottom Sheet على الموبايل */
+  .admin-modal-backdrop {
+    align-items: flex-end;
+    padding: 0;
+  }
+
+  .admin-modal-card {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    max-width: none !important;
+    max-height: min(90dvh, calc(100dvh - env(safe-area-inset-top))) !important;
+    border-radius: 24px 24px 0 0;
+    border-bottom: 0;
+    padding-bottom: env(safe-area-inset-bottom);
+    animation: sheet-slide-up 320ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  }
+
+  .admin-modal-card::before {
+    content: "";
+    display: block;
+    flex: 0 0 auto;
+    width: 42px;
+    height: 4px;
+    margin: 8px auto 2px;
+    border-radius: 999px;
+    background: var(--color-border-strong);
+  }
+
+  .admin-modal-card > div:first-of-type {
+    flex: 0 0 auto;
+  }
+
+  .admin-modal-body {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    padding-bottom: calc(1.25rem + env(safe-area-inset-bottom));
+  }
+
+  .admin-modal-footer {
+    flex: 0 0 auto;
+    padding-bottom: calc(1rem + env(safe-area-inset-bottom));
+  }
+
+  .admin-pagination {
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+
+  .admin-pagination button {
+    min-width: 2rem;
+    min-height: 2rem;
+  }
+
+  /* شبكات الفورم المزدوجة تتحول لعمود واحد */
+  .admin-form-grid {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+
+  /* الجداول تتحول لكروت: لا سكرول أفقي ولا فقدان للبيانات */
+  .admin-table-scroll {
+    overflow: visible;
+  }
+
+  .admin-table {
+    display: block;
+    width: 100%;
+    min-width: 0 !important;
+    border-spacing: 0;
+  }
+
+  .admin-table thead {
+    display: none;
+  }
+
+  .admin-table tbody {
+    display: block;
+  }
+
+  .admin-table tbody tr {
+    display: block;
+    margin: 0 12px 10px;
+    padding: 10px 12px;
+    overflow: hidden;
+    border: 1px solid var(--color-border);
+    border-radius: 16px;
+    box-shadow: 0 4px 14px -10px rgba(38, 53, 43, 0.35);
+  }
+
+  .admin-table tbody tr:last-child {
+    margin-bottom: 0;
+  }
+
+  .admin-table tbody td {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    width: auto;
+    min-width: 0;
+    padding: 7px 0 !important;
+    border: 0;
+    text-align: right;
+  }
+
+  .admin-table tbody td + td {
+    border-top: 1px solid var(--color-border-subtle);
+  }
+
+  .admin-table tbody td::before {
+    content: var(--admin-cell-label, "");
+    flex: 0 0 auto;
+    max-width: 38%;
+    color: var(--color-text-muted);
+    font-size: 10.5px;
+    font-weight: 800;
+    white-space: nowrap;
+  }
+
+  .admin-table tbody td > * {
+    max-width: 100%;
+  }
+
+  .admin-table tbody td > div {
+    min-width: 0;
+  }
+
+  .admin-table tbody td > div:only-child {
+    flex: 1 1 auto;
+  }
+
+  .admin-table tbody button {
+    min-height: 32px;
+  }
+
+  /* أسماء الحقول لكل جدول — بدون ما نلمس الـ markup أو الأحداث */
+  .admin-table--monthly td:nth-child(1) { --admin-cell-label: "الشهر"; }
+  .admin-table--monthly td:nth-child(2) { --admin-cell-label: "عدد الطلبات"; }
+  .admin-table--monthly td:nth-child(3) { --admin-cell-label: "المبيعات"; }
+  .admin-table--monthly td:nth-child(4) { --admin-cell-label: "المقارنة"; }
+
+  .admin-table--recent-orders td:nth-child(1) { --admin-cell-label: "رقم الطلب"; }
+  .admin-table--recent-orders td:nth-child(2) { --admin-cell-label: "العميل"; }
+  .admin-table--recent-orders td:nth-child(3) { --admin-cell-label: "المبلغ"; }
+  .admin-table--recent-orders td:nth-child(4) { --admin-cell-label: "الحالة"; }
+  .admin-table--recent-orders td:nth-child(5) { --admin-cell-label: "التاريخ"; }
+  .admin-table--recent-orders td:nth-child(6)::before { display: none; }
+  .admin-table--recent-orders td:last-child { justify-content: flex-end; }
+
+  .admin-table--top-products td:nth-child(1) { --admin-cell-label: "الترتيب"; }
+  .admin-table--top-products td:nth-child(2) { --admin-cell-label: "المنتج"; }
+  .admin-table--top-products td:nth-child(3) { --admin-cell-label: "الكمية"; }
+  .admin-table--top-products td:nth-child(4) { --admin-cell-label: "المبيعات"; }
+
+  .admin-table--orders td:nth-child(1) { --admin-cell-label: "تحديد"; }
+  .admin-table--orders td:nth-child(2) { --admin-cell-label: "رقم الطلب"; }
+  .admin-table--orders td:nth-child(3) { --admin-cell-label: "العميل"; }
+  .admin-table--orders td:nth-child(4) { --admin-cell-label: "الإجمالي"; }
+  .admin-table--orders td:nth-child(5) { --admin-cell-label: "الدفع والمرجع"; }
+  .admin-table--orders td:nth-child(6) { --admin-cell-label: "الطباعة"; }
+  .admin-table--orders td:nth-child(7) { --admin-cell-label: "التاريخ"; }
+  .admin-table--orders td:nth-child(8) { --admin-cell-label: "تفاصيل"; }
+
+  .admin-table--products td:nth-child(1) { --admin-cell-label: "تحديد"; }
+  .admin-table--products td:nth-child(2) { --admin-cell-label: "المنتج"; }
+  .admin-table--products td:nth-child(3) { --admin-cell-label: "التصنيف"; }
+  .admin-table--products td:nth-child(4) { --admin-cell-label: "السعر"; }
+  .admin-table--products td:nth-child(5) { --admin-cell-label: "التوفر"; }
+  .admin-table--products td:nth-child(6) { --admin-cell-label: "الظهور"; }
+  .admin-table--products td:nth-child(7) { --admin-cell-label: "الإجراءات"; }
+
+  .admin-table--reviews td:nth-child(1) { --admin-cell-label: "العميل"; }
+  .admin-table--reviews td:nth-child(2) { --admin-cell-label: "التقييم"; }
+  .admin-table--reviews td:nth-child(3) { --admin-cell-label: "التعليق"; }
+  .admin-table--reviews td:nth-child(4) { --admin-cell-label: "الطلب"; }
+  .admin-table--reviews td:nth-child(5) { --admin-cell-label: "الحالة"; }
+  .admin-table--reviews td:nth-child(6) { --admin-cell-label: "القرار"; }
+
+  .admin-table--customers td:nth-child(1) { --admin-cell-label: "العميل"; }
+  .admin-table--customers td:nth-child(2) { --admin-cell-label: "الطلبات"; }
+  .admin-table--customers td:nth-child(3) { --admin-cell-label: "المنفق"; }
+  .admin-table--customers td:nth-child(4) { --admin-cell-label: "آخر طلب"; }
+  .admin-table--customers td:nth-child(5) { --admin-cell-label: "التفاصيل"; }
+}

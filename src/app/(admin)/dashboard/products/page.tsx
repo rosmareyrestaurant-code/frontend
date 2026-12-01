@@ -441,8 +441,8 @@ export default function ProductsPage() {
               message={`هل تريد حذف ${selection.count} ${selection.count === 1 ? "منتج" : "منتجات"}؟ لا يمكن التراجع.`}
               confirmText="حذف المنتجات"
             />
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[750px] text-right">
+            <div className="admin-table-scroll overflow-x-auto">
+              <table className="admin-table admin-table--products w-full min-w-[750px] text-right">
                 <thead>
                   <tr className="bg-[var(--color-surface-secondary)] text-[11px] font-bold text-[var(--color-text-muted)]">
                     <th className="px-5 py-2.5 font-bold">
@@ -547,7 +547,7 @@ export default function ProductsPage() {
             <textarea value={form.description} onChange={e => setForm(p => ({ ...p, description: e.target.value }))} rows={2}
               className="w-full resize-none rounded-[12px] border border-[var(--color-control-border)] bg-[var(--color-surface-soft)] px-4 py-2.5 text-[13px] text-[var(--color-text-primary)] focus:border-[var(--color-primary-border)] focus:outline-none focus:ring-2 focus:ring-[var(--color-primary-border)]/20" />
           </div>
-          <div className="grid grid-cols-2 gap-4">
+          <div className="admin-form-grid grid grid-cols-2 gap-4">
             <div className="space-y-1.5">
               <label className="text-xs font-bold text-[var(--color-text-muted)]">التصنيف</label>
               <select value={form.category} onChange={e => {
@@ -608,7 +608,7 @@ export default function ProductsPage() {
               </button>
             </div>
             {(form.sizes ?? []).map((s, i) => (
-              <div key={s.id} className="grid grid-cols-2 gap-2 rounded-[10px] border border-[var(--color-control-border)] bg-[var(--color-surface-soft)] p-2 sm:grid-cols-[minmax(0,1fr)_80px_80px_auto]">
+              <div key={s.id} className="admin-form-grid grid grid-cols-2 gap-2 rounded-[10px] border border-[var(--color-control-border)] bg-[var(--color-surface-soft)] p-2 sm:grid-cols-[minmax(0,1fr)_80px_80px_auto]">
                 <div className="col-span-2 min-w-0 space-y-1 sm:col-span-1">
                   <label className="block text-[10px] font-bold text-[var(--color-text-muted)]">اسم الحجم</label>
                   <input type="text" value={s.name} placeholder="كبير / قطعة..." aria-label="اسم الحجم" onChange={e => updateSize(i, { name: e.target.value })}

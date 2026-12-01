@@ -118,8 +118,8 @@ export default function CustomersPage() {
           <EmptyState icon={Users} title="لا يوجد عملاء" description="لم يتم العثور على عملاء" />
         ) : (
           <>
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[640px] text-right">
+            <div className="admin-table-scroll overflow-x-auto">
+              <table className="admin-table admin-table--customers w-full min-w-[640px] text-right">
                 <thead>
                   <tr className="bg-[var(--color-surface-secondary)] text-[11px] font-bold text-[var(--color-text-muted)]">
                     <th className="px-5 py-2.5 font-bold">العميل</th>

@@ -230,7 +230,7 @@ export default function OffersAdminPage() {
               )}
             </div>
           ))}
-          <div className="grid grid-cols-2 gap-3">
+          <div className="admin-form-grid grid grid-cols-2 gap-3">
             <div>
               <label className="mb-1.5 block text-xs font-bold text-[var(--color-text-muted)]">سعر العرض *</label>
               <input type="number" value={form.price || ""} onChange={e => setForm(p => ({ ...p, price: Number(e.target.value) || 0 }))} min={1}
@@ -246,7 +246,7 @@ export default function OffersAdminPage() {
             onChange={img => setForm(p => ({ ...p, image: img }))}
             onPublicIdChange={pid => setForm(p => ({ ...p, imagePublicId: pid }))}
             label="صورة العرض *" hint="المقاس المفضل: 1280×720 بيكسل (نسبة 16:9) — JPG / PNG / WebP، أقل من 8 ميجا" folder="rozmaly/offers" previewClassName="aspect-[16/9]" />
-          <div className="grid grid-cols-2 gap-3">
+          <div className="admin-form-grid grid grid-cols-2 gap-3">
             <div>
               <label className="mb-1.5 block text-xs font-bold text-[var(--color-text-muted)]">المدة (دقيقة)</label>
               <input type="number" value={form.durationMinutes} onChange={e => setForm(p => ({ ...p, durationMinutes: Number(e.target.value) || 60 }))} min={10}

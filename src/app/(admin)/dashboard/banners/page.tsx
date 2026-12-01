@@ -254,7 +254,7 @@ export default function BannersPage() {
             onChange={img => setForm(p => ({ ...p, image: img }))}
             onPublicIdChange={pid => setForm(p => ({ ...p, imagePublicId: pid }))}
             label="صورة البانر *" hint="سلايدر الهيرو: 1800×600 بيكسل (نسبة 3:1) — بانرات الصفحة: 1280×720 بيكسل (16:9). JPG / PNG / WebP، أقل من 8 ميجا" folder="rozmaly/banners" previewClassName="aspect-[16/9]" />
-          <div className="grid grid-cols-2 gap-3">
+          <div className="admin-form-grid grid grid-cols-2 gap-3">
             {[{ label: "نص الزر", key: "ctaText", ph: "اطلب الآن" }, { label: "الرابط", key: "ctaLink", ph: "#burger", dir: "ltr" as const }].map(({ label, key, ph, dir }) => (
               <div key={key}>
                 <label className="block text-xs font-bold text-[var(--color-text-muted)] mb-1.5">{label}</label>
@@ -263,7 +263,7 @@ export default function BannersPage() {
               </div>
             ))}
           </div>
-          <div className="grid grid-cols-2 gap-3 pt-2">
+          <div className="admin-form-grid grid grid-cols-2 gap-3 pt-2">
             <div>
               <label className="block text-xs font-bold text-[var(--color-text-muted)] mb-1.5">ترتيب الظهور</label>
               <input type="number" value={form.sortOrder} onChange={e => setForm(p => ({ ...p, sortOrder: Number(e.target.value) || 1 }))} min={1}

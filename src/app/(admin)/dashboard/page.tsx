@@ -206,8 +206,8 @@ export default function DashboardPage() {
         {monthlySales.length === 0 ? (
           <p className="px-5 py-8 text-center text-[13px] text-[var(--color-text-muted)]">لا توجد بيانات مبيعات بعد</p>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[460px] text-right">
+          <div className="admin-table-scroll overflow-x-auto">
+            <table className="admin-table admin-table--monthly w-full min-w-[460px] text-right">
               <thead>
                 <tr className="bg-[var(--color-surface-secondary)] text-[11px] font-bold text-[var(--color-text-muted)]">
                   <th className="px-5 py-2.5 font-bold">الشهر</th>
@@ -262,8 +262,8 @@ export default function DashboardPage() {
           {recentOrders.length === 0 ? (
             <p className="px-5 py-10 text-center text-[13px] text-[var(--color-text-muted)]">لا توجد طلبات بعد</p>
           ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[560px] text-right">
+            <div className="admin-table-scroll overflow-x-auto">
+              <table className="admin-table admin-table--recent-orders w-full min-w-[560px] text-right">
                 <thead>
                   <tr className="bg-[var(--color-surface-secondary)] text-[11px] font-bold text-[var(--color-text-muted)]">
                     <th className="px-4 py-2.5 font-bold">رقم الطلب</th>
@@ -325,8 +325,8 @@ export default function DashboardPage() {
           {topProducts.length === 0 ? (
             <p className="px-5 py-10 text-center text-[13px] text-[var(--color-text-muted)]">لا توجد مبيعات بعد</p>
           ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[360px] text-right">
+            <div className="admin-table-scroll overflow-x-auto">
+              <table className="admin-table admin-table--top-products w-full min-w-[360px] text-right">
                 <thead>
                   <tr className="bg-[var(--color-surface-secondary)] text-[11px] font-bold text-[var(--color-text-muted)]">
                     <th className="w-12 px-4 py-2.5 font-bold">#</th>

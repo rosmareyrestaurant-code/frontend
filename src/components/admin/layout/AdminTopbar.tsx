@@ -82,17 +82,21 @@ export function AdminTopbar({ onMenuToggle }: AdminTopbarProps) {
   }, [bellOpen]);
 
   return (
-    <header className="sticky top-0 z-30 flex h-[72px] shrink-0 items-center justify-between gap-3 border-b border-[var(--color-border)] bg-[var(--color-page-background)]/95 px-4 backdrop-blur-sm sm:px-6">
+    <header className="admin-topbar sticky top-0 z-30 flex h-[72px] shrink-0 items-center justify-between gap-3 border-b border-[var(--color-border)] bg-[var(--color-page-background)]/95 px-4 backdrop-blur-sm sm:px-6">
       <div className="flex min-w-0 items-center gap-3">
         <button
           onClick={onMenuToggle}
-          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[var(--color-border)] text-[var(--color-text-secondary)] transition-colors hover:bg-[var(--color-border)] lg:hidden"
+          className="admin-menu-button flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[var(--color-border)] text-[var(--color-text-secondary)] transition-colors hover:bg-[var(--color-border)] lg:hidden"
           aria-label="فتح القائمة"
         >
           <Menu className="h-4 w-4" />
         </button>
         {!isHome && (
           <h1 className="truncate text-[13px] font-black text-[var(--color-text-primary)]">{title}</h1>
+        )}
+        {/* على الموبايل العنوان يظهر حتى في الرئيسية بدل زر القائمة اللي بقى في الشريط السفلي */}
+        {isHome && (
+          <h1 className="truncate text-[13px] font-black text-[var(--color-text-primary)] lg:hidden">{title}</h1>
         )}
       </div>
 
@@ -116,7 +120,7 @@ export function AdminTopbar({ onMenuToggle }: AdminTopbarProps) {
           </button>
 
           {bellOpen && (
-            <div className="absolute left-0 top-full z-50 mt-2 w-[320px] overflow-hidden rounded-2xl border border-[var(--color-control-border)] bg-[var(--color-surface-elevated)] shadow-[0_18px_44px_-16px_rgba(38,53,43,0.35)]">
+            <div className="admin-notifications-popover absolute left-0 top-full z-50 mt-2 w-[320px] overflow-hidden rounded-2xl border border-[var(--color-control-border)] bg-[var(--color-surface-elevated)] shadow-[0_18px_44px_-16px_rgba(38,53,43,0.35)]">
               <div className="flex items-center justify-between border-b border-[var(--color-border-subtle)] bg-[var(--color-surface)] px-4 py-2.5">
                 <div>
                   <p className="text-[12px] font-black text-[var(--color-text-primary)]">إشعارات الطلبات</p>

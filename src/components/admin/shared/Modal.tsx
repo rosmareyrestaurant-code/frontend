@@ -33,13 +33,13 @@ export function Modal({ isOpen, onClose, title, children, size = "md" }: ModalPr
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+    <div className="admin-modal-backdrop fixed inset-0 z-50 flex items-center justify-center p-4">
       <div
         className="absolute inset-0 bg-[var(--color-text-primary)]/45 backdrop-blur-sm"
         onClick={onClose}
         aria-hidden="true"
       />
-      <div className={`relative w-full ${SIZE_CLASSES[size]} max-h-[90vh] flex flex-col overflow-hidden rounded-[20px] border border-[var(--color-border)] bg-[var(--color-surface)] shadow-[0_30px_70px_-30px_rgba(38,53,43,0.45)]`}>
+      <div className={`admin-modal-card anim-sheet-or-modal relative w-full ${SIZE_CLASSES[size]} max-h-[90vh] flex flex-col overflow-hidden rounded-[20px] border border-[var(--color-border)] bg-[var(--color-surface)] shadow-[0_30px_70px_-30px_rgba(38,53,43,0.45)]`}>
         {/* Header */}
         <div className="flex shrink-0 items-center justify-between border-b border-[var(--color-border-subtle)] px-5 py-4">
           <h2 className="text-[15px] font-black text-[var(--color-text-primary)]">{title}</h2>
@@ -52,7 +52,7 @@ export function Modal({ isOpen, onClose, title, children, size = "md" }: ModalPr
           </button>
         </div>
         {/* Body */}
-        <div className="flex-1 overflow-y-auto p-5">{children}</div>
+        <div className="admin-modal-body flex-1 overflow-y-auto p-5">{children}</div>
       </div>
     </div>
   );

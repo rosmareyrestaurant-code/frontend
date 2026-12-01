@@ -82,7 +82,7 @@ export default function AdminProfileModal({ open, initial, onClose, onSaved }: A
   const isCashier = initial.role === "cashier";
 
   return createPortal(
-    <div className="fixed inset-0 z-[80] flex items-center justify-center p-4" dir="rtl">
+    <div className="admin-modal-backdrop fixed inset-0 z-[80] flex items-center justify-center p-4" dir="rtl">
       <div
         className="absolute inset-0 bg-[var(--color-text-primary)]/45 backdrop-blur-[2px]"
         onClick={() => { if (!saving) onClose(); }}
@@ -93,7 +93,7 @@ export default function AdminProfileModal({ open, initial, onClose, onSaved }: A
         role="dialog"
         aria-modal="true"
         aria-label={isCashier ? "بيانات حساب الكاشير" : "بيانات حساب المدير"}
-        className="relative w-full max-w-[420px] overflow-hidden rounded-[22px] border border-[var(--color-border)] bg-[var(--color-surface-soft)] shadow-[0_24px_60px_-20px_rgba(38,53,43,0.45)]"
+        className="admin-modal-card relative w-full max-w-[420px] overflow-hidden rounded-[22px] border border-[var(--color-border)] bg-[var(--color-surface-soft)] shadow-[0_24px_60px_-20px_rgba(38,53,43,0.45)]"
       >
         <div className="flex items-center justify-between gap-3 border-b border-[var(--color-border)] px-5 py-4">
           <div>
@@ -118,7 +118,7 @@ export default function AdminProfileModal({ open, initial, onClose, onSaved }: A
           </button>
         </div>
 
-        <div className="space-y-4 px-5 py-5">
+        <div className="admin-modal-body space-y-4 px-5 py-5">
           {initial.email && (
             <div className="flex items-center justify-between gap-3 rounded-[12px] border border-[var(--color-control-border)] bg-[var(--color-surface)] px-3.5 py-2.5">
               <span className="flex min-w-0 items-center gap-1.5 text-[11.5px] font-bold text-[var(--color-text-muted)]">
@@ -176,7 +176,7 @@ export default function AdminProfileModal({ open, initial, onClose, onSaved }: A
           )}
         </div>
 
-        <div className="flex items-center gap-2.5 border-t border-[var(--color-border)] bg-[var(--color-surface)] px-5 py-4">
+        <div className="admin-modal-footer flex items-center gap-2.5 border-t border-[var(--color-border)] bg-[var(--color-surface)] px-5 py-4">
           {isCashier ? (
             <button
               type="button"
