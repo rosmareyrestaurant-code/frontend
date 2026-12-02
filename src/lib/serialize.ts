@@ -175,6 +175,8 @@ interface OrderLean {
   printAttempts?: number;
   printLastError?: string;
   printedAt?: Date | string;
+  printKitchenState?: "pending" | "sent" | "printed";
+  printCashierState?: "pending" | "sent" | "printed";
   createdAt: string;
 }
 
@@ -515,6 +517,8 @@ export function toAdminOrder(doc: OrderLean): AdminOrder {
     printAttempts: doc.printAttempts ?? 0,
     printLastError: doc.printLastError || undefined,
     printedAt: doc.printedAt ? new Date(doc.printedAt).toISOString() : undefined,
+    printKitchenState: doc.printKitchenState ?? "pending",
+    printCashierState: doc.printCashierState ?? "pending",
     createdAt: doc.createdAt,
   };
 }

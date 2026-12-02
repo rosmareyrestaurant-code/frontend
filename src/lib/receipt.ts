@@ -196,6 +196,30 @@ function cashierCopy(order: AdminOrder): string {
  * قبل print()، فلا يوجد طول ثابت 200mm ولا ورق فارغ. الطابور ما اتغيرش.
  */
 export function buildReceiptHtml(order: AdminOrder): string {
+  return buildSingleHtml(order, "both");
+}
+
+/** نسخة المطبخ وحدها كمستند طباعة مستقل */
+export function buildKitchenHtml(order: AdminOrder): string {
+  return buildSingleHtml(order, "kitchen");
+}
+
+/** نسخة الكاشير وحدها كمستند طباعة مستقل */
+export function buildCashierHtml(order: AdminOrder): string {
+  return buildSingleHtml(order, "cashier");
+}
+
+function buildSingleHtml(
+  order: AdminOrder,
+  mode: "both" | "kitchen" | "cashier",
+): string {
+  const body =
+    mode === "kitchen"
+      ? kitchenCopy(order)
+      : mode === "cashier"
+        ? cashierCopy(order)
+        : `${kitchenCopy(order)}\n${cashierCopy(order)}`;
+
   return `<!doctype html>
 <html lang="ar" dir="rtl">
 <head>
@@ -279,8 +303,7 @@ export function buildReceiptHtml(order: AdminOrder): string {
 </head>
 <body>
 <div class="receipt-root" id="receipt-root">
-${kitchenCopy(order)}
-${cashierCopy(order)}
+${body}
 </div>
 </body>
 </html>`;
@@ -350,7 +373,7 @@ function measureReceiptHeightMm(doc: Document): number {
   return Math.ceil((heightPx * 25.4) / 96 + PRINT_PAGE_MARGIN_MM * 2 + 3);
 }
 
-function preparePrintFrame(order: AdminOrder): PrintFrame | null {
+function preparePrintFrame(order: AdminOrder, htmlOverride?: string): PrintFrame | null {
   if (typeof document === "undefined") return null;
 
   const iframe = document.createElement("iframe");
@@ -427,7 +450,7 @@ function preparePrintFrame(order: AdminOrder): PrintFrame | null {
 
   win.addEventListener("load", () => void finish(), { once: true });
   doc.open();
-  doc.write(buildReceiptHtml(order));
+  doc.write(htmlOverride ?? buildReceiptHtml(order));
   doc.close();
   /*
    * في بعض المتصفحات readyState يبقى complete مباشرة بعد doc.close() قبل
@@ -453,6 +476,7 @@ function preparePrintFrame(order: AdminOrder): PrintFrame | null {
 export function printReceiptInFrame(
   order: AdminOrder,
   signals: PrintReceiptSignals = {},
+  htmlOverride?: string,
 ): Promise<PrintOutcome> {
   if (signals.signal?.aborted) {
     return Promise.resolve({
@@ -461,7 +485,7 @@ export function printReceiptInFrame(
     });
   }
 
-  const frame = preparePrintFrame(order);
+  const frame = preparePrintFrame(order, htmlOverride);
   if (!frame) {
     return Promise.resolve({
       status: "failed",

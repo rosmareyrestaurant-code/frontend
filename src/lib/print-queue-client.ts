@@ -1,12 +1,23 @@
 "use client";
 
 /**
- * دورة الطباعة من المتصفح: حجز ذري → طباعة → تسجيل النتيجة.
+ * دورة الطباعة من المتصفح: حجز ذري → طباعة نسخة المطبخ → طباعة نسخة الكاشير → تسجيل النتيجة.
  * كل الطباعة (تلقائية أو يدوية) بتمر من هنا، فالطلب الواحد مستحيل
  * يتحجز مرتين في نفس الوقت من جهازين.
+ *
+ * التسلسل الآمن:
+ *   1. POST /claim                           ← حجز ذري
+ *   2. POST /result { copy:"kitchen", state:"sent" } keepalive ← قبل print() مباشرة
+ *   3. win.print() [kitchen]
+ *   4. afterprint/timeout → POST /result { copy:"kitchen", state:"printed"|"sent" }
+ *   5. لو kitchen لم تفشل (sent أو printed):
+ *      POST /result { copy:"cashier", state:"sent" } keepalive
+ *      win.print() [cashier]
+ *      afterprint/timeout → POST /result { copy:"cashier", state:"printed"|"sent" }
+ *   6. POST /result { status: "printed"|"unconfirmed"|"failed" } ← إغلاق الطلب
  */
-import type { AdminOrder } from "@/types/admin";
-import { printReceiptInFrame } from "@/lib/receipt";
+import type { AdminOrder, PrintCopyState } from "@/types/admin";
+import { printReceiptInFrame, buildKitchenHtml, buildCashierHtml } from "@/lib/receipt";
 import {
   PRINT_ABORTED_BEFORE_PRINT_MESSAGE,
   PRINT_UNCONFIRMED_MESSAGE,
@@ -55,6 +66,29 @@ async function fetchOrderState(orderId: string): Promise<AdminOrder | null> {
   }
 }
 
+/**
+ * يُرسل تحديث حالة نسخة واحدة (kitchen أو cashier) بـ keepalive=true.
+ * يُستدعى مرتين لكل طلب — مرة قبل print() بـ state="sent"،
+ * ومرة بعد afterprint/timeout بـ state="printed".
+ * الفشل الشبكي لا يوقف الطباعة — الحالة تبقى "sent" في الـ DB.
+ */
+async function recordCopyState(
+  orderId: string,
+  claimId: string,
+  copy: "kitchen" | "cashier",
+  state: PrintCopyState,
+): Promise<void> {
+  try {
+    await postJson(
+      "/api/admin/print-queue/result",
+      { orderId, claimId, copy, state },
+      true, // keepalive — يصل حتى لو أُغلق التبويب
+    );
+  } catch {
+    /* فشل شبكي — الطباعة تكمل، الحالة ستبقى "sent" في DB */
+  }
+}
+
 export async function printOrderFromQueue(
   orderId: string,
   manual = false,
@@ -82,14 +116,21 @@ export async function printOrderFromQueue(
 
   notifyUi();
 
+  // حالتا النسختين عند لحظة الحجز (من الـ DB) — لتجاوز نسخة سبق إرسالها
+  const initKitchen = (claim.data.data?.printKitchenState ?? "pending") as PrintCopyState;
+  const initCashier = (claim.data.data?.printCashierState ?? "pending") as PrintCopyState;
+
   /*
-   * مصدر واحد لحالة هذه المحاولة. كل إشارات المتصفح (pagehide/afterprint/
-   * نتيجة printReceiptInFrame) تمرّ على هنا، ثم تُرسل نتيجة واحدة للحجز.
+   * التسلسل الآمن:
+   *   kitchen: sent (قبل print) → printed/sent (بعد afterprint)
+   *   cashier: sent (قبل print) → printed/sent (بعد afterprint)
+   *   إغلاق التبويب: pagehide يُرسل الحالة الصحيحة بـ keepalive.
    */
   const abortController = new AbortController();
   let phase: AttemptPhase = "preparing";
   let resultPromise: Promise<PrintRunResult> | null = null;
 
+  /** إغلاق الحجز نهائياً بنتيجة واحدة (idempotent) */
   const finalize = (
     status: AttemptStatus,
     error?: string,
@@ -111,7 +152,6 @@ export async function printOrderFromQueue(
         data?: AdminOrder;
         error?: { message?: string };
       } | null = null;
-      // إغلاق التبويب يرسل keepalive واحداً؛ إعادة المحاولة تخص التاب المفتوح.
       const maxAttempts = options.isPageHide ? 1 : 3;
 
       for (let attempt = 0; attempt < maxAttempts; attempt++) {
@@ -124,13 +164,8 @@ export async function printOrderFromQueue(
           lastData = data;
           if (res.ok && data?.success) {
             notifyUi();
-            return {
-              status,
-              message: error,
-              order: data.data as AdminOrder,
-            };
+            return { status, message: error, order: data.data as AdminOrder };
           }
-          // رفض منطقي (الحجز ضاع) — إعادة الإرسال مش هتغيّر حاجة
           if (res.status >= 400 && res.status < 500) break;
         } catch {
           /* نعيد المحاولة */
@@ -139,11 +174,8 @@ export async function printOrderFromQueue(
       }
 
       notifyUi();
-      if (options.isPageHide) {
-        return { status, message: error };
-      }
+      if (options.isPageHide) return { status, message: error };
 
-      // نشوف الحالة الفعلية على السيرفر قبل ما نبلّغ المستخدم بنتيجة غلط
       const actual = await fetchOrderState(orderId);
       if (actual && actual.printState === status) {
         return { status, message: error, order: actual };
@@ -165,10 +197,57 @@ export async function printOrderFromQueue(
     return resultPromise;
   };
 
+  /**
+   * طباعة نسخة واحدة (kitchen أو cashier) مع تسجيل "sent" قبل print()
+   * و"printed"/"sent" بعد afterprint/timeout.
+   * ترجع: "printed" | "sent" | "failed"
+   *   "failed" يعني win.print() لم يُستدعَ — توقف، لا تطبع الكاشير.
+   *   "sent"/"printed" يعني الأمر أُرسل — يمكن الانتقال للكاشير.
+   */
+  const printOneCopy = async (
+    copy: "kitchen" | "cashier",
+    htmlContent: string,
+    copySignals: {
+      signal: AbortSignal;
+      onPrintStarted: () => void;
+      onAfterPrint: () => void;
+    },
+  ): Promise<"printed" | "sent" | "failed"> => {
+    // الخطوة الحرجة: نُسجّل "sent" بـ keepalive قبل win.print() مباشرة
+    // لو أُغلق المتصفح بعدها لن تُعاد هذه النسخة تلقائياً
+    const sentBeforePrint = async () => {
+      await recordCopyState(orderId, claimId, copy, "sent");
+    };
+
+    // نبني iframe مخصص لهذه النسخة
+    // نُعدّل printReceiptInFrame ليقبل HTML جاهز عبر override
+    const outcome = await printReceiptInFrame(
+      order,
+      {
+        signal: copySignals.signal,
+        onPrintStarted: () => {
+          void sentBeforePrint(); // keepalive — لا ننتظر
+          copySignals.onPrintStarted();
+        },
+        onAfterPrint: copySignals.onAfterPrint,
+      },
+      htmlContent,
+    );
+
+    if (outcome.status === "failed") return "failed";
+
+    // سجّل النتيجة الفعلية (printed أو sent)
+    const finalState: PrintCopyState =
+      outcome.status === "printed" ? "printed" : "sent";
+    await recordCopyState(orderId, claimId, copy, finalState);
+
+    return finalState;
+  };
+
   /*
-   * before print(): إغلاق التبويب فشل تجهيز وقابل لإعادة المحاولة المحدودة.
-   * after print(): إغلاق التبويب unconfirmed ولا يعود للطابور.
-   * after afterprint(): النتيجة printed محفوظة ولا يمكن استبدالها.
+   * pagehide:
+   *   before print():  failed + keepalive
+   *   during/after print(): unconfirmed + keepalive
    */
   const onPageHide = () => {
     if (phase === "finalized") return;
@@ -178,44 +257,79 @@ export async function printOrderFromQueue(
     }
     if (phase === "printing") {
       abortController.abort();
-      void finalize(
-        "unconfirmed",
-        PRINT_UNCONFIRMED_MESSAGE,
-        { isPageHide: true },
-      );
+      void finalize("unconfirmed", PRINT_UNCONFIRMED_MESSAGE, { isPageHide: true });
       return;
     }
     abortController.abort();
-    void finalize(
-      "failed",
-      PRINT_ABORTED_BEFORE_PRINT_MESSAGE,
-      { isPageHide: true },
-    );
+    void finalize("failed", PRINT_ABORTED_BEFORE_PRINT_MESSAGE, { isPageHide: true });
   };
   window.addEventListener("pagehide", onPageHide);
 
   try {
-    const outcome = await printReceiptInFrame(order, {
-      signal: abortController.signal,
-      onPrintStarted: () => {
-        /*
-         * تُستدعى من receipt قبل win.print()، عشان أي pagehide/afterprint
-         * أثناء الطباعة يشوف المرحلة printing بدل preparing.
-         */
-        if (phase === "preparing") phase = "printing";
+    // ─── نسخة المطبخ ──────────────────────────────────────────────────
+    // لو kitchen سبق إرسالها (sent أو printed) في محاولة سابقة، نتجاوزها
+    let kitchenResult: "printed" | "sent" | "failed" | "skipped" = "skipped";
+
+    if (initKitchen === "pending") {
+      kitchenResult = await printOneCopy(
+        "kitchen",
+        buildKitchenHtml(order),
+        {
+          signal: abortController.signal,
+          onPrintStarted: () => {
+            if (phase === "preparing") phase = "printing";
+          },
+          onAfterPrint: () => {
+            if (phase !== "printing" && phase !== "printed") return;
+            phase = "printed";
+          },
+        },
+      );
+
+      if (kitchenResult === "failed") {
+        // win.print() لم يُستدعَ — نوقف ونُسجّل فشل كامل
+        return await finalize("failed", PRINT_ABORTED_BEFORE_PRINT_MESSAGE);
+      }
+    }
+
+    // ─── نسخة الكاشير ─────────────────────────────────────────────────
+    // لو cashier سبق إرسالها، نتجاوزها أيضاً
+    if (initCashier !== "pending") {
+      // كلتا النسختين أُرسلتا — نُغلق كـ unconfirmed (لا printed تأكيد كامل)
+      return await finalize("unconfirmed", PRINT_UNCONFIRMED_MESSAGE);
+    }
+
+    const cashierResult = await printOneCopy(
+      "cashier",
+      buildCashierHtml(order),
+      {
+        signal: abortController.signal,
+        onPrintStarted: () => {
+          if (phase === "preparing" || phase === "printed") phase = "printing";
+        },
+        onAfterPrint: () => {
+          if (phase !== "printing" && phase !== "printed") return;
+          phase = "printed";
+          void finalize("printed");
+        },
       },
-      onAfterPrint: () => {
-        // printed يعني إرسال النتيجة بدأ بالفعل — finalize زي ما هو idempotent.
-        if (phase !== "printing" && phase !== "printed") return;
-        phase = "printed";
-        // يبدأ الإرسال فوراً؛ أي pagehide لاحق يجد الحجز مُنهىً بالفعل.
-        void finalize("printed");
-      },
-    });
+    );
+
+    // حساب الحالة الإجمالية
+    const effectiveKitchen = initKitchen !== "pending" ? initKitchen : kitchenResult as PrintCopyState;
+    const effectiveCashier = cashierResult === "failed" ? "pending" : cashierResult as PrintCopyState;
+
+    if (cashierResult === "failed") {
+      // cashier لم تُرسَل — unconfirmed (kitchen أُرسلت)
+      return await finalize("unconfirmed", PRINT_UNCONFIRMED_MESSAGE);
+    }
+
+    const bothPrinted =
+      effectiveKitchen === "printed" && effectiveCashier === "printed";
 
     return await finalize(
-      outcome.status,
-      "error" in outcome ? outcome.error : undefined,
+      bothPrinted ? "printed" : "unconfirmed",
+      bothPrinted ? undefined : PRINT_UNCONFIRMED_MESSAGE,
     );
   } finally {
     window.removeEventListener("pagehide", onPageHide);

@@ -70,6 +70,12 @@ export interface PaymentVerification {
   history?: PaymentReviewEntry[];
 }
 
+// ─── حالة طباعة النسخة الواحدة (مطبخ أو كاشير) ────────────────────
+// "pending"  = لم يُستدعَ win.print() بعد
+// "sent"     = win.print() استُدعي (أمر وصل للطابعة، لا تأكيد afterprint)
+// "printed"  = afterprint وصل بعد win.print()
+export type PrintCopyState = "pending" | "sent" | "printed";
+
 // ─── حالة الطباعة (طابور الطباعة التلقائية) ───────────────────────
 export type PrintState =
   | "pending"
@@ -149,6 +155,10 @@ export interface AdminOrder {
   printAttempts?: number;
   printLastError?: string;
   printedAt?: string;
+  /** حالة طباعة نسخة المطبخ — pending/sent/printed */
+  printKitchenState?: PrintCopyState;
+  /** حالة طباعة نسخة الكاشير — pending/sent/printed */
+  printCashierState?: PrintCopyState;
   createdAt: string; // ISO string
 }
 

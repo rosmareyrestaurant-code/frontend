@@ -111,6 +111,20 @@ const orderSchema = new Schema(
     printNextAttemptAt: { type: Date, default: null },
     printedAt: { type: Date, default: null },
     printedBy: { type: String, default: "" },
+    // حالة طباعة كل نسخة على حدة (pending → sent → printed)
+    // "sent"    = win.print() استُدعي، أمر وصل للطابعة، لا تأكيد afterprint
+    // "printed" = afterprint وصل بعد win.print()
+    // غياب الحقل أو "pending" = لم يُرسَل أمر طباعة بعد
+    printKitchenState: {
+      type: String,
+      enum: ["pending", "sent", "printed"],
+      default: "pending",
+    },
+    printCashierState: {
+      type: String,
+      enum: ["pending", "sent", "printed"],
+      default: "pending",
+    },
   },
   { timestamps: true },
 );

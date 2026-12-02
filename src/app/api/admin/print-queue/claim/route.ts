@@ -99,6 +99,9 @@ export async function POST(req: NextRequest) {
       {
         order: toAdminOrder(updated as Parameters<typeof toAdminOrder>[0]),
         claimId,
+        /** حالة كل نسخة عند لحظة الحجز — يستخدمها العميل لتجاوز نسخة سبق إرسالها */
+        printKitchenState: (updated as Record<string, unknown>).printKitchenState ?? "pending",
+        printCashierState: (updated as Record<string, unknown>).printCashierState ?? "pending",
       },
       "تم حجز الطلب للطباعة",
     );

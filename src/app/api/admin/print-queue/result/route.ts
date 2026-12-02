@@ -1,12 +1,22 @@
 /**
  * POST /api/admin/print-queue/result
- * إغلاق حجز الطباعة بنتيجة آمنة من المتصفح:
- *   printed     — وصلت إشارة afterprint بعد إرسال أمر الطباعة (دليل برمجي،
- *                 لا يثبت مادياً خروج الورقة؛ القيد موثّق في التقرير)
- *   unconfirmed — أُرسل print() لكن لم تصل إشارة انتهاء واجهة الطباعة
- *   failed      — فشل تجهيز المستند/الإطار قبل استدعاء print()
- * أي إرسال بدون claimId مرتبط بحجز «processing» مرفوض. الحالة القادمة من
- * المتصفح لا تُثق إلا بعد تطابقها مع الحجز الذري، ولا توجد هنا حقول جديدة.
+ *
+ * نقطتا استخدام:
+ *
+ * 1. تحديث نسخة واحدة (copy + state):
+ *    { orderId, claimId, copy: "kitchen"|"cashier", state: "sent"|"printed" }
+ *    → يُحدِّث printKitchenState أو printCashierState فقط.
+ *    → لا يُغيِّر النسخة الأخرى.
+ *    → لا يُرجع للطابور — الإغلاق الإجمالي يحصل في استدعاء منفصل.
+ *
+ * 2. إغلاق الطلب بالكامل (status):
+ *    { orderId, claimId, status: "printed"|"unconfirmed"|"failed", error? }
+ *    → يُحدِّث printState ويُزيل الحجز.
+ *    → يُحسب من نتائج النسختين.
+ *
+ * الحماية:
+ *   - claimId لازم يطابق الحجز الحالي (CLAIM_MATCH).
+ *   - printed لا تتراجع لـ sent (STATE_PRIORITY).
  */
 import { NextRequest } from "next/server";
 import { connectToDatabase } from "@/lib/mongodb";
@@ -26,8 +36,16 @@ import {
   PRINT_RETRY_DELAY_MS,
   PRINT_UNCONFIRMED_PREFIX,
 } from "@/lib/print-queue";
+import type { PrintCopyState } from "@/types/admin";
 
 export const instant = false;
+
+/** أولوية الحالات — printed أعلى من sent، أعلى من pending */
+const STATE_PRIORITY: Record<PrintCopyState, number> = {
+  pending: 0,
+  sent: 1,
+  printed: 2,
+};
 
 const CLAIM_MATCH = (orderId: string, claimId: string) => ({
   _id: orderId,
@@ -52,13 +70,69 @@ export async function POST(req: NextRequest) {
     }
 
     await connectToDatabase();
-    const { orderId, claimId, status, error: printError } = parsed.data;
+    const { orderId, claimId, copy, state, status, error: printError } = parsed.data;
     const now = new Date();
+
+    // ─── مسار 1: تحديث نسخة واحدة ────────────────────────────────────
+    if (copy !== undefined && state !== undefined) {
+      const field =
+        copy === "kitchen" ? "printKitchenState" : "printCashierState";
+
+      // نقرأ الحالة الحالية أولاً لمنع التراجع (printed لا تعود sent)
+      const current = await OrderModel.findOne(
+        CLAIM_MATCH(orderId, claimId),
+      )
+        .select({ printKitchenState: 1, printCashierState: 1 })
+        .lean();
+
+      if (!current) {
+        const exists = await OrderModel.exists({ _id: orderId });
+        if (!exists) return notFound("الطلب غير موجود");
+        return error(
+          "CLAIM_LOST",
+          "انتهت صلاحية الحجز أو استُعيد من جهاز آخر",
+          409,
+        );
+      }
+
+      const currentState =
+        (copy === "kitchen"
+          ? current.printKitchenState
+          : current.printCashierState) as PrintCopyState | undefined ?? "pending";
+
+      // لا تتراجع من printed إلى sent
+      if (STATE_PRIORITY[state] <= STATE_PRIORITY[currentState]) {
+        // الحالة محمية — نرجع النجاح بدون تعديل
+        const unchanged = await OrderModel.findById(orderId).lean();
+        if (!unchanged) return notFound("الطلب غير موجود");
+        return success(
+          toAdminOrder(unchanged as Parameters<typeof toAdminOrder>[0]),
+          "الحالة محمية — لا تعديل",
+        );
+      }
+
+      const updated = await OrderModel.findOneAndUpdate(
+        CLAIM_MATCH(orderId, claimId),
+        { $set: { [field]: state } },
+        { returnDocument: "after" },
+      ).lean();
+
+      if (!updated) return error("CLAIM_LOST", "انتهت صلاحية الحجز", 409);
+
+      return success(
+        toAdminOrder(updated as Parameters<typeof toAdminOrder>[0]),
+        `تم تسجيل ${copy === "kitchen" ? "المطبخ" : "الكاشير"} كـ ${state}`,
+      );
+    }
+
+    // ─── مسار 2: إغلاق الطلب بالكامل ─────────────────────────────────
+    if (status === undefined) {
+      return badRequest("يجب تحديد copy أو status");
+    }
 
     const set =
       status === "printed"
         ? {
-            // afterprint هو أفضل إشارة متاحة في المتصفح، وليس إثبات خروج ورق.
             printState: "printed" as const,
             printedAt: now,
             printedBy: session.adminId,
@@ -68,7 +142,6 @@ export async function POST(req: NextRequest) {
           }
         : status === "unconfirmed"
           ? {
-              // حالة مستقلة: لا إعادة تلقائية، ولا حجز بعيد، ولا اعتبارها فشل.
               printState: "unconfirmed" as const,
               printLastError: printError?.startsWith(PRINT_UNCONFIRMED_PREFIX)
                 ? printError
@@ -79,7 +152,6 @@ export async function POST(req: NextRequest) {
               ...CLEAR_CLAIM,
             }
           : {
-              // فشل حقيقي قبل print(): مهلة قصيرة وعدد محاولات محدود في dueFilter.
               printState: "failed" as const,
               printLastError: printError || "فشلت الطباعة على جهاز الكاشير",
               printNextAttemptAt: new Date(now.getTime() + PRINT_RETRY_DELAY_MS),
@@ -97,7 +169,7 @@ export async function POST(req: NextRequest) {
       if (!exists) return notFound("الطلب غير موجود");
       return error(
         "CLAIM_LOST",
-        "انتهت صلاحية حجز الطباعة (أو استُعيد من جهاز آخر) — راجع حالة الطلب وجرّب تاني",
+        "انتهت صلاحية حجز الطباعة — راجع حالة الطلب وجرّب تاني",
         409,
       );
     }
@@ -105,9 +177,9 @@ export async function POST(req: NextRequest) {
     return success(
       toAdminOrder(updated as Parameters<typeof toAdminOrder>[0]),
       status === "printed"
-        ? "تم تسجيل الطباعة بعد انتهاء واجهة الطباعة"
+        ? "تم تسجيل الطباعة"
         : status === "unconfirmed"
-          ? "تم تسجيل الطباعة كغير مؤكدة — لا إعادة تلقائية"
+          ? "تم تسجيل الطباعة كغير مؤكدة"
           : "تم تسجيل فشل الطباعة",
     );
   } catch (e) {

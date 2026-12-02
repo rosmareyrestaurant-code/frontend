@@ -326,12 +326,19 @@ export const printResultSchema = z.object({
   orderId: z.string().trim().min(1, "معرّف الطلب مطلوب"),
   claimId: z.string().trim().min(1, "معرّف الحجز مطلوب"),
   /*
-   * printed مقبول فقط كإشارة afterprint مرتبطة بحجز صالح؛ السيرفر يتحقق من
-   * claimId/الحالة، ولا يمكن لطلب عابر تغيير حالة طلب مطبوع.
+   * copy: النسخة التي انتهت (kitchen أو cashier).
+   * state: نتيجتها (sent = win.print() أُرسل / printed = afterprint وصل).
+   * status: نتيجة المهمة الكاملة بعد انتهاء كلتا النسختين.
+   * كل تحديث يحمل copy+state لنسخة واحدة، أو status فقط لإغلاق الطلب بالكامل.
    */
-  status: z.enum(["printed", "unconfirmed", "failed"]),
+  copy: z.enum(["kitchen", "cashier"]).optional(),
+  state: z.enum(["sent", "printed"]).optional(),
+  status: z.enum(["printed", "unconfirmed", "failed"]).optional(),
   error: z.string().trim().max(300).optional(),
-});
+}).refine(
+  (d) => d.copy !== undefined || d.status !== undefined,
+  "يجب تحديد copy أو status",
+);
 
 /* ─── المصادقة ───────────────────────────────────────────────────── */
 export const adminLoginSchema = z.object({

@@ -59,7 +59,20 @@ export function duePrintFilter(now = new Date()) {
           },
         ],
       },
+      // حجز stale — الجهاز الأصلي انقطع دون إنهاء الطباعة
       { printState: "processing", printClaimedAt: { $lte: staleBefore } },
+      // kitchen أُرسلت (sent أو printed) لكن cashier لا تزال pending —
+      // نعيد المحاولة لطباعة الكاشير فقط دون إعادة المطبخ.
+      {
+        $and: [
+          { printState: "unconfirmed" },
+          { printKitchenState: { $in: ["sent", "printed"] } },
+          { $or: [
+            { printCashierState: "pending" },
+            { printCashierState: { $exists: false } },
+          ]},
+        ],
+      },
     ],
   };
 }
