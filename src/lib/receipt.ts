@@ -276,17 +276,17 @@ function buildSingleHtml(
   }
   th.left { text-align: left; }
   td {
-    font-size: 15px; color: #000; padding: 2.2mm 1mm; vertical-align: top;
-    line-height: 1.55; border-bottom: 1.5px solid #000;
+    font-size: 13px; color: #000; padding: 1.5mm 1mm; vertical-align: top;
+    line-height: 1.4; border-bottom: 1.5px solid #000;
     word-break: break-word; overflow-wrap: anywhere;
   }
-  td.qty { width: 12mm; font-size: 15px; font-weight: 900; text-align: center; }
+  td.qty { width: 10mm; font-size: 13px; font-weight: 900; text-align: center; }
   td.name { width: auto; }
-  .item-name { font-weight: 900; font-size: 15px; line-height: 1.5; }
-  td.price { width: 16mm; text-align: left; font-variant-numeric: tabular-nums; font-weight: 700; }
-  td.amount { width: 18mm; text-align: left; font-weight: 900; font-variant-numeric: tabular-nums; }
-  .kitchen-table td.qty { width: 14mm; }
-  .small { font-size: 13px; font-weight: 700; line-height: 1.5; margin-top: 1mm; overflow-wrap: anywhere; }
+  .item-name { font-weight: 900; font-size: 13px; line-height: 1.4; }
+  td.price { width: 13mm; text-align: left; font-variant-numeric: tabular-nums; font-weight: 700; font-size: 13px; }
+  td.amount { width: 15mm; text-align: left; font-weight: 900; font-variant-numeric: tabular-nums; font-size: 13px; }
+  .kitchen-table td.qty { width: 12mm; }
+  .small { font-size: 11px; font-weight: 700; line-height: 1.4; margin-top: 0.5mm; overflow-wrap: anywhere; }
   .item-note { font-size: 13px; font-weight: 700; color: #000; padding: 1mm 1mm 2.2mm; border-bottom: 1.5px solid #000; line-height: 1.5; overflow-wrap: anywhere; word-break: break-word; }
   .notes { border: 2px solid #000; padding: 2.2mm; margin-top: 3mm; }
   .notes-title { font-size: 14px; font-weight: 900; line-height: 1.4; }
