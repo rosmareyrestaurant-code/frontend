@@ -79,7 +79,15 @@ function fulfillmentText(order: AdminOrder): string {
 function itemsTable(order: AdminOrder, withPrices: boolean): string {
   /** اختصار أسماء الأحجام الشائعة لتوفير مساحة في الإيصال */
   const abbreviateSize = (name: string): string => {
-    const map: Record<string, string> = { "كبير": "ك", "وسط": "و", "صغير": "ص" };
+    const map: Record<string, string> = {
+      "كبير": "ك",
+      "كبيرة": "ك",
+      "متوسط": "م",
+      "متوسطة": "م",
+      "وسط": "م",
+      "صغير": "ص",
+      "صغيرة": "ص",
+    };
     return map[name.trim()] ?? name;
   };
 
@@ -116,12 +124,14 @@ function itemsTable(order: AdminOrder, withPrices: boolean): string {
 
   if (!withPrices) {
     return `<table class="receipt-table kitchen-table">
+      <colgroup><col class="col-qty" /><col class="col-name" /></colgroup>
       <thead><tr><th>كمية</th><th>الصنف</th></tr></thead>
       <tbody>${itemRows}</tbody>
     </table>`;
   }
 
   return `<table class="receipt-table">
+    <colgroup><col class="col-qty" /><col class="col-name" /><col class="col-price" /><col class="col-amount" /></colgroup>
     <thead><tr><th>كمية</th><th>الصنف</th><th class="left">السعر</th><th class="left">المجموع</th></tr></thead>
     <tbody>${itemRows}</tbody>
   </table>`;
@@ -270,6 +280,11 @@ function buildSingleHtml(
   .num { direction: ltr; unicode-bidi: isolate; font-variant-numeric: tabular-nums; font-weight: 900; }
   .order-num { font-size: 18px; }
   .receipt-table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+  /* table-layout: fixed بياخد العرض من صف الرأس/colgroup؛ الأعمدة هنا هي المصدر الوحيد */
+  .receipt-table col.col-qty { width: 10mm; }
+  .receipt-table col.col-name { width: auto; }
+  .receipt-table col.col-price { width: 12mm; }
+  .receipt-table col.col-amount { width: 14mm; }
   th {
     font-size: 14px; font-weight: 900; color: #000; text-align: right;
     padding: 0 1mm 2mm; border-bottom: 2px solid #000; line-height: 1.4;
@@ -280,12 +295,11 @@ function buildSingleHtml(
     line-height: 1.4; border-bottom: 1.5px solid #000;
     word-break: break-word; overflow-wrap: anywhere;
   }
-  td.qty { width: 10mm; font-size: 13px; font-weight: 900; text-align: center; }
+  td.qty { font-size: 13px; font-weight: 900; text-align: center; padding-left: 0.6mm; padding-right: 0.6mm; }
   td.name { width: auto; }
   .item-name { font-weight: 900; font-size: 13px; line-height: 1.4; }
-  td.price { width: 13mm; text-align: left; font-variant-numeric: tabular-nums; font-weight: 700; font-size: 13px; }
-  td.amount { width: 15mm; text-align: left; font-weight: 900; font-variant-numeric: tabular-nums; font-size: 13px; }
-  .kitchen-table td.qty { width: 12mm; }
+  td.price { text-align: left; font-variant-numeric: tabular-nums; font-weight: 700; font-size: 13px; }
+  td.amount { text-align: left; font-weight: 900; font-variant-numeric: tabular-nums; font-size: 13px; }
   .small { font-size: 11px; font-weight: 700; line-height: 1.4; margin-top: 0.5mm; overflow-wrap: anywhere; }
   .item-note { font-size: 13px; font-weight: 700; color: #000; padding: 1mm 1mm 2.2mm; border-bottom: 1.5px solid #000; line-height: 1.5; overflow-wrap: anywhere; word-break: break-word; }
   .notes { border: 2px solid #000; padding: 2.2mm; margin-top: 3mm; }
