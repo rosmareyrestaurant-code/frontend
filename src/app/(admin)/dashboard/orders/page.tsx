@@ -4,7 +4,8 @@ import { useState, useEffect, useCallback, useRef } from "react";
 import Image from "next/image";
 import {
   Search, Phone, MapPin, Copy, ChevronDown, ShoppingBag, X, Loader2, Download, Printer,
-  CheckCircle2, Clock3, AlertTriangle, RotateCcw, Banknote, Globe2,
+  CheckCircle2, Clock3, AlertTriangle, RotateCcw, Banknote, Globe2, CalendarDays, Wallet,
+  XCircle,
 } from "lucide-react";
 import { printOrderFromQueue, PRINT_STATE_EVENT } from "@/lib/print-queue-client";
 import {
@@ -23,14 +24,18 @@ import { useRowSelection } from "@/hooks/useRowSelection";
 import { bulkDelete } from "@/lib/bulk-delete";
 import { NEW_ORDERS_EVENT } from "@/hooks/useNewOrders";
 import { useAutoPrintSetting } from "@/hooks/useAutoPrintOrders";
-import { AdminOrder, OrderStatus, ORDER_STATUS_LABELS, PAYMENT_METHOD_LABELS } from "@/types/admin";
+import { AdminOrder, PAYMENT_METHOD_LABELS, OrderStats, OrderViewFilter } from "@/types/admin";
 
 // Mock data — مفعّلة مؤقتاً للتيست (رجّع تعليقها وشغّل الـ API بعد الانتهاء)
 import { MOCK_ORDERS } from "@/data/admin/orders";
 
 const USE_MOCK = false; // الموك معطّل — الواجهة متصلة بالـ API
 
-const ALL_STATUSES: OrderStatus[] = ["pending", "delivered", "cancelled"];
+const STATUS_FILTERS: { value: OrderViewFilter; label: string }[] = [
+  { value: "all", label: "كل الطلبات" },
+  { value: "cancelled", label: "الطلبات الملغاة" },
+  { value: "non-cancelled", label: "الطلبات غير الملغاة" },
+];
 const PER_PAGE = 6;
 
 const PAYMENT_DECISION_LABELS = {
@@ -44,6 +49,112 @@ function formatDate(iso: string) {
     year: "numeric", month: "short", day: "2-digit",
     hour: "2-digit", minute: "2-digit",
   });
+}
+
+/* ─── فلتر التاريخ + إحصائيات الشيفت ─── */
+type DatePreset = "all" | "today" | "yesterday" | "last7" | "last30" | "day" | "custom";
+
+const DATE_PRESETS: { value: DatePreset; label: string }[] = [
+  { value: "all", label: "كل الطلبات" },
+  { value: "today", label: "اليوم" },
+  { value: "yesterday", label: "أمس" },
+  { value: "last7", label: "آخر 7 أيام" },
+  { value: "last30", label: "آخر 30 يومًا" },
+  { value: "day", label: "تاريخ محدد" },
+  { value: "custom", label: "فترة مخصصة" },
+];
+
+const EMPTY_STATS: OrderStats = {
+  totalOrders: 0,
+  totalValue: 0,
+  cancelledOrders: 0,
+  cancelledValue: 0,
+  nonCancelledOrders: 0,
+  nonCancelledValue: 0,
+};
+
+/** نسخة محلية للإحصائيات تُستخدم فقط لو وضع MOCK مفعّل */
+function computeMockStats(orders: AdminOrder[]): OrderStats {
+  let totalValue = 0;
+  let cancelledOrders = 0;
+  let cancelledValue = 0;
+  for (const order of orders) {
+    const value = order.total ?? 0;
+    totalValue += value;
+    if (order.status === "cancelled") {
+      cancelledOrders += 1;
+      cancelledValue += value;
+    }
+  }
+  return {
+    totalOrders: orders.length,
+    totalValue,
+    cancelledOrders,
+    cancelledValue,
+    nonCancelledOrders: orders.length - cancelledOrders,
+    nonCancelledValue: totalValue - cancelledValue,
+  };
+}
+
+/** نفس الفلتر بيتبعت للجدول وللتصدير — عشان النتائج تفضل متطابقة */
+function appendDateParams(
+  sp: URLSearchParams,
+  preset: DatePreset,
+  specificDate: string,
+  customFrom: string,
+  customTo: string,
+) {
+  if (preset === "all") return;
+  sp.set("datePreset", preset);
+  if (preset === "day" && specificDate) sp.set("date", specificDate);
+  if (preset === "custom") {
+    if (customFrom) sp.set("dateFrom", customFrom);
+    if (customTo) sp.set("dateTo", customTo);
+  }
+}
+
+function formatMoney(value: number): string {
+  return value.toLocaleString("en-US", { maximumFractionDigits: 2 });
+}
+
+/** كارت مختصر: عدد + قيمة مالية لنفس الحالة */
+function ShiftStatCard({
+  label,
+  count,
+  value,
+  icon: Icon,
+  tone = "default",
+}: {
+  label: string;
+  count: number;
+  value: number;
+  icon: React.ElementType;
+  tone?: "default" | "cancelled" | "sales";
+}) {
+  const toneClass = {
+    default: "border-[var(--color-border)] bg-[var(--color-surface)]",
+    cancelled: "border-[#F0D3CD] bg-[#FBF0ED]",
+    sales: "border-[var(--color-primary-border)] bg-[var(--color-primary-soft)]",
+  }[tone];
+  const iconClass = {
+    default: "text-[var(--color-text-muted)]",
+    cancelled: "text-[#B45243]",
+    sales: "text-[var(--color-primary)]",
+  }[tone];
+  return (
+    <div className={`rounded-[14px] border px-3.5 py-3 ${toneClass}`}>
+      <div className="flex items-center justify-between gap-2">
+        <p className="text-[10.5px] font-bold text-[var(--color-text-muted)]">{label}</p>
+        <Icon className={`h-3.5 w-3.5 ${iconClass}`} />
+      </div>
+      <p className="mt-1.5 text-[20px] font-black leading-none text-[var(--color-text-primary)]">
+        {formatMoney(count)}
+      </p>
+      <p className="mt-1 text-[11px] font-bold text-[var(--color-text-secondary)]">
+        {formatMoney(value)} ج.م
+      </p>
+    </div>
+  );
 }
 
 /** نوع الدفع CASH/ONLINE — منفصل تماماً عن حالة الدفع */
@@ -126,7 +237,12 @@ export default function OrdersPage() {
   const [total, setTotal] = useState(0);
   const [search, setSearch] = useState("");
   const debouncedSearch = useDebouncedValue(search);
-  const [statusFilter, setStatusFilter] = useState<OrderStatus | "all">("all");
+  const [statusFilter, setStatusFilter] = useState<OrderViewFilter>("all");
+  const [datePreset, setDatePreset] = useState<DatePreset>("all");
+  const [specificDate, setSpecificDate] = useState("");
+  const [customFrom, setCustomFrom] = useState("");
+  const [customTo, setCustomTo] = useState("");
+  const [stats, setStats] = useState<OrderStats>(EMPTY_STATS);
   const [selectedOrder, setSelectedOrder] = useState<AdminOrder | null>(null);
   const [page, setPage] = useState(1);
   const loadedOnce = useRef(false);
@@ -142,6 +258,11 @@ export default function OrdersPage() {
   const [savingCashierNote, setSavingCashierNote] = useState(false);
   const [reviewingPayment, setReviewingPayment] = useState(false);
 
+  // إلغاء الطلب: سبب مستقل عن ملاحظات العميل وملاحظة الكاشير
+  const [cancelReasonDraft, setCancelReasonDraft] = useState("");
+  const [cancelSyncId, setCancelSyncId] = useState<string | null>(null);
+  const [cancellingOrder, setCancellingOrder] = useState(false);
+
   // حالة الطباعة في الواجهة — طلب واحد بيتطبع في الوقت الواحد
   const [printingId, setPrintingId] = useState<string | null>(null);
   const [printError, setPrintError] = useState("");
@@ -154,12 +275,24 @@ export default function OrdersPage() {
   const fetchOrders = useCallback(async () => {
     if (USE_MOCK) {
       const q = debouncedSearch.trim().toLowerCase();
-      const filtered = MOCK_ORDERS.filter((o) =>
-        (statusFilter === "all" || o.status === statusFilter) &&
-        (!q || o.orderNumber?.toLowerCase().includes(q) || o.customerName.includes(debouncedSearch.trim()) || o.customerPhone.includes(q))
+      const searchMatched = MOCK_ORDERS.filter(
+        (o) =>
+          !q ||
+          o.orderNumber?.toLowerCase().includes(q) ||
+          o.customerName.includes(debouncedSearch.trim()) ||
+          o.customerPhone.includes(q),
+      );
+      const filtered = searchMatched.filter(
+        (o) =>
+          statusFilter === "all" ||
+          (statusFilter === "cancelled"
+            ? o.status === "cancelled"
+            : o.status !== "cancelled"),
       );
       setOrders(filtered.slice((page - 1) * PER_PAGE, page * PER_PAGE));
       setTotal(filtered.length);
+      // الإحصائيات على البحث فقط بدون فلتر العرض — نفس سلوك الـ API
+      setStats(computeMockStats(searchMatched));
       setLoading(false);
       loadedOnce.current = true;
       return;
@@ -170,11 +303,13 @@ export default function OrdersPage() {
       const sp = new URLSearchParams({ page: String(page), limit: String(PER_PAGE) });
       if (debouncedSearch) sp.set("q", debouncedSearch);
       if (statusFilter !== "all") sp.set("status", statusFilter);
+      appendDateParams(sp, datePreset, specificDate, customFrom, customTo);
       const res = await fetch(`/api/admin/orders?${sp}`);
       const d = await res.json();
       if (d.success) {
         setOrders(d.data.orders);
         setTotal(d.data.pagination.total);
+        setStats((d.data.stats as OrderStats | undefined) ?? EMPTY_STATS);
         // لو التفاصيل مفتوحة، نحدّث حالتها من نفس نتيجة الجدول
         setSelectedOrder((prev) =>
           prev
@@ -191,7 +326,16 @@ export default function OrdersPage() {
       setLoading(false);
       setRefreshing(false);
     }
-  }, [page, debouncedSearch, statusFilter, showToast]);
+  }, [
+    page,
+    debouncedSearch,
+    statusFilter,
+    datePreset,
+    specificDate,
+    customFrom,
+    customTo,
+    showToast,
+  ]);
 
   useEffect(() => { queueMicrotask(() => { void fetchOrders(); }); }, [fetchOrders]);
 
@@ -255,12 +399,18 @@ export default function OrdersPage() {
     setNoteSync({ id: selectedOrderId, note: selectedNote });
     setCashierNoteDraft(selectedNote ?? "");
   }
+  // تفريغ سبب الإلغاء عند الانتقال لطلب آخر
+  if (cancelSyncId !== selectedOrderId) {
+    setCancelSyncId(selectedOrderId);
+    setCancelReasonDraft("");
+  }
 
   const totalPages = Math.ceil(total / PER_PAGE);
 
   const exportParams = new URLSearchParams();
   if (debouncedSearch) exportParams.set("q", debouncedSearch);
   if (statusFilter !== "all") exportParams.set("status", statusFilter);
+  appendDateParams(exportParams, datePreset, specificDate, customFrom, customTo);
   const exportHref = `/api/admin/orders/export${exportParams.toString() ? `?${exportParams}` : ""}`;
 
   const copyText = (text: string, label: string) => {
@@ -393,25 +543,151 @@ export default function OrdersPage() {
     }
   };
 
+  /** إلغاء الطلب — التغيير الوحيد المسموح على الحالة، مع سبب إلزامي */
+  const cancelSelectedOrder = async () => {
+    if (!selectedOrder || cancellingOrder || selectedOrder.status === "cancelled") return;
+
+    const reason = cancelReasonDraft.trim();
+    if (!reason) {
+      showToast("اكتب سبب الإلغاء أولاً", "warning");
+      return;
+    }
+    if (!window.confirm("تأكيد إلغاء الطلب؟ لا يمكن التراجع عن الإلغاء.")) return;
+
+    setCancellingOrder(true);
+    try {
+      const res = await fetch(`/api/admin/orders/${selectedOrder.id}/status`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ reason }),
+      });
+      const d = await res.json();
+      if (!d.success) {
+        showToast(d.error?.message ?? "تعذّر إلغاء الطلب", "error");
+        // لو ألغاه موظف آخر في نفس الوقت — نحدّث الجدول
+        void fetchOrders();
+        return;
+      }
+      const updated = d.data as AdminOrder;
+      setOrders((prev) => prev.map((o) => (o.id === updated.id ? updated : o)));
+      setSelectedOrder(updated);
+      setCancelReasonDraft("");
+      showToast("تم إلغاء الطلب", "success");
+    } catch {
+      showToast("تعذّر الاتصال بالخادم", "error");
+    } finally {
+      setCancellingOrder(false);
+    }
+  };
+
   return (
     <div className="space-y-4 sm:space-y-5">
       {/* البحث والفلترة */}
-      <div className="flex flex-col gap-3 sm:flex-row">
-        <div className="relative flex-1">
-          <Search className="pointer-events-none absolute right-4 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--color-text-muted)]" />
-          <input type="text" value={search}
-            onChange={(e) => { setSearch(e.target.value); setPage(1); }}
-            placeholder="ابحث برقم الطلب أو الاسم أو الهاتف..."
-            className="w-full rounded-full border border-[var(--color-control-border)] bg-[var(--color-surface)] py-2.5 pe-4 ps-10 text-[13px] text-[var(--color-text-primary)] placeholder-[var(--color-text-muted)] transition-colors focus:border-[var(--color-primary-border)] focus:outline-none focus:ring-2 focus:ring-[var(--color-primary-border)]/20" />
-          {search && <button onClick={() => setSearch("")} className="absolute left-4 top-1/2 -translate-y-1/2 text-[var(--color-text-muted)] transition-colors hover:text-[var(--color-primary)]" aria-label="مسح البحث"><X className="h-3.5 w-3.5" /></button>}
+      <div className="space-y-3">
+        <div className="flex flex-col gap-3 sm:flex-row">
+          <div className="relative flex-1">
+            <Search className="pointer-events-none absolute right-4 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--color-text-muted)]" />
+            <input type="text" value={search}
+              onChange={(e) => { setSearch(e.target.value); setPage(1); }}
+              placeholder="ابحث برقم الطلب أو الاسم أو الهاتف..."
+              className="w-full rounded-full border border-[var(--color-control-border)] bg-[var(--color-surface)] py-2.5 pe-4 ps-10 text-[13px] text-[var(--color-text-primary)] placeholder-[var(--color-text-muted)] transition-colors focus:border-[var(--color-primary-border)] focus:outline-none focus:ring-2 focus:ring-[var(--color-primary-border)]/20" />
+            {search && <button onClick={() => setSearch("")} className="absolute left-4 top-1/2 -translate-y-1/2 text-[var(--color-text-muted)] transition-colors hover:text-[var(--color-primary)]" aria-label="مسح البحث"><X className="h-3.5 w-3.5" /></button>}
+          </div>
+          <div className="relative">
+            <select value={statusFilter} onChange={(e) => { setStatusFilter(e.target.value as OrderViewFilter); setPage(1); }}
+              className="w-full min-w-[170px] appearance-none rounded-full border border-[var(--color-control-border)] bg-[var(--color-surface)] py-2.5 pe-4 ps-10 text-[13px] font-semibold text-[var(--color-text-primary)] focus:border-[var(--color-primary-border)] focus:outline-none focus:ring-2 focus:ring-[var(--color-primary-border)]/20">
+              {STATUS_FILTERS.map((filter) => (
+                <option key={filter.value} value={filter.value}>{filter.label}</option>
+              ))}
+            </select>
+            <ChevronDown className="pointer-events-none absolute left-4 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--color-text-muted)]" />
+          </div>
         </div>
-        <div className="relative">
-          <select value={statusFilter} onChange={(e) => { setStatusFilter(e.target.value as OrderStatus | "all"); setPage(1); }}
-            className="w-full min-w-[170px] appearance-none rounded-full border border-[var(--color-control-border)] bg-[var(--color-surface)] py-2.5 pe-4 ps-10 text-[13px] font-semibold text-[var(--color-text-primary)] focus:border-[var(--color-primary-border)] focus:outline-none focus:ring-2 focus:ring-[var(--color-primary-border)]/20">
-            <option value="all">كل الحالات</option>
-            {ALL_STATUSES.map((s) => <option key={s} value={s}>{ORDER_STATUS_LABELS[s]}</option>)}
-          </select>
-          <ChevronDown className="pointer-events-none absolute left-4 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--color-text-muted)]" />
+
+        {/* فلتر التاريخ */}
+        <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
+          <div className="relative sm:w-[210px]">
+            <CalendarDays className="pointer-events-none absolute right-4 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--color-text-muted)]" />
+            <select value={datePreset}
+              onChange={(e) => { setDatePreset(e.target.value as DatePreset); setPage(1); }}
+              aria-label="فلتر التاريخ"
+              className="w-full appearance-none rounded-full border border-[var(--color-control-border)] bg-[var(--color-surface)] py-2.5 pe-4 ps-10 text-[13px] font-semibold text-[var(--color-text-primary)] focus:border-[var(--color-primary-border)] focus:outline-none focus:ring-2 focus:ring-[var(--color-primary-border)]/20">
+              {DATE_PRESETS.map((preset) => (
+                <option key={preset.value} value={preset.value}>{preset.label}</option>
+              ))}
+            </select>
+            <ChevronDown className="pointer-events-none absolute left-4 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--color-text-muted)]" />
+          </div>
+
+          {datePreset === "day" && (
+            <input
+              type="date"
+              value={specificDate}
+              onChange={(e) => { setSpecificDate(e.target.value); setPage(1); }}
+              aria-label="التاريخ المحدد"
+              className="rounded-full border border-[var(--color-control-border)] bg-[var(--color-surface)] px-4 py-2.5 text-[13px] font-semibold text-[var(--color-text-primary)] focus:border-[var(--color-primary-border)] focus:outline-none focus:ring-2 focus:ring-[var(--color-primary-border)]/20"
+            />
+          )}
+
+          {datePreset === "custom" && (
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+              <label className="flex items-center gap-2 text-[11px] font-bold text-[var(--color-text-muted)]">
+                من
+                <input
+                  type="date"
+                  value={customFrom}
+                  onChange={(e) => { setCustomFrom(e.target.value); setPage(1); }}
+                  aria-label="من تاريخ"
+                  className="rounded-full border border-[var(--color-control-border)] bg-[var(--color-surface)] px-4 py-2.5 text-[13px] font-semibold text-[var(--color-text-primary)] focus:border-[var(--color-primary-border)] focus:outline-none focus:ring-2 focus:ring-[var(--color-primary-border)]/20"
+                />
+              </label>
+              <label className="flex items-center gap-2 text-[11px] font-bold text-[var(--color-text-muted)]">
+                إلى
+                <input
+                  type="date"
+                  value={customTo}
+                  onChange={(e) => { setCustomTo(e.target.value); setPage(1); }}
+                  aria-label="إلى تاريخ"
+                  className="rounded-full border border-[var(--color-control-border)] bg-[var(--color-surface)] px-4 py-2.5 text-[13px] font-semibold text-[var(--color-text-primary)] focus:border-[var(--color-primary-border)] focus:outline-none focus:ring-2 focus:ring-[var(--color-primary-border)]/20"
+                />
+              </label>
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* ملخص إحصائيات الشيفت — كل الأرقام من كل الطلبات المطابقة للفلاتر */}
+      <div className="rounded-[18px] border border-[var(--color-border)] bg-[var(--color-surface)] p-3.5 sm:p-4">
+        <div className="mb-2.5 flex items-center justify-between gap-2">
+          <h2 className="flex items-center gap-2 text-[13px] font-black text-[var(--color-text-primary)]">
+            <CalendarDays className="h-4 w-4 text-[var(--color-primary)]" />
+            ملخص الشيفت
+          </h2>
+          <span className="text-[10.5px] font-semibold text-[var(--color-text-muted)]">
+            كل الطلبات المطابقة للفلاتر
+          </span>
+        </div>
+        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+          <ShiftStatCard
+            label="إجمالي الطلبات (قيمتها شاملة الملغي)"
+            count={stats.totalOrders}
+            value={stats.totalValue}
+            icon={ShoppingBag}
+          />
+          <ShiftStatCard
+            label="الطلبات الملغاة"
+            count={stats.cancelledOrders}
+            value={stats.cancelledValue}
+            icon={XCircle}
+            tone="cancelled"
+          />
+          <ShiftStatCard
+            label="صافي المبيعات (غير الملغي)"
+            count={stats.nonCancelledOrders}
+            value={stats.nonCancelledValue}
+            icon={Wallet}
+            tone="sales"
+          />
         </div>
       </div>
 
@@ -488,7 +764,13 @@ export default function OrdersPage() {
                   {orders.map((order) => (
                     <tr key={order.id} onClick={() => setSelectedOrder(order)}
                       tabIndex={0} role="button"
-                      className={`cursor-pointer text-[12px] transition-colors hover:bg-[var(--color-surface-soft)] focus:outline-none focus-visible:bg-[var(--color-surface-soft)] ${selection.isSelected(order.id) ? "bg-[var(--color-primary-soft)]" : ""}`}>
+                      className={`cursor-pointer text-[12px] transition-colors hover:bg-[var(--color-surface-soft)] focus:outline-none focus-visible:bg-[var(--color-surface-soft)] ${
+                        selection.isSelected(order.id)
+                          ? "bg-[var(--color-primary-soft)]"
+                          : order.status === "cancelled"
+                            ? "bg-[#FDF3F1]"
+                            : ""
+                      }`}>
                       <td className="px-5 py-3.5" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
                         <BulkCheckbox
                           checked={selection.isSelected(order.id)}
@@ -497,7 +779,12 @@ export default function OrdersPage() {
                         />
                       </td>
                       <td className="px-5 py-3.5">
-                        <span className="font-black text-[var(--color-text-primary)]" dir="ltr">#{order.orderNumber}</span>
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="font-black text-[var(--color-text-primary)]" dir="ltr">#{order.orderNumber}</span>
+                          {order.status === "cancelled" && (
+                            <span className="rounded-full bg-[#FAE4E0] px-2 py-0.5 text-[10px] font-bold text-[#C25B4F]">ملغي</span>
+                          )}
+                        </div>
                       </td>
                       <td className="px-5 py-3.5">
                         <p className="font-semibold text-[var(--color-text-primary)]">{order.customerName}</p>
@@ -597,10 +884,53 @@ export default function OrdersPage() {
               </div>
               {selectedOrder.notes && (
                 <div className="rounded-[10px] border border-[#F0E5D2] bg-[#FCF3E7] px-3 py-2">
-                  <p className="text-[11px] font-semibold text-[#8A6414]"><span className="font-black">ملاحظة: </span>{selectedOrder.notes}</p>
+                  <p className="text-[11px] font-semibold text-[#8A6414]"><span className="font-black">ملاحظة العميل: </span>{selectedOrder.notes}</p>
                 </div>
               )}
             </div>
+
+            {/* الإلغاء — التغيير الوحيد المسموح على حالة الطلب */}
+            {selectedOrder.status === "cancelled" ? (
+              <div className="space-y-2 rounded-[14px] border border-[#F0D3CD] bg-[#FBF0ED] p-4">
+                <div className="flex items-center justify-between gap-2">
+                  <h3 className="flex items-center gap-1.5 text-[11px] font-black tracking-wide text-[#B45243]">
+                    <XCircle className="h-3.5 w-3.5" /> الطلب ملغي
+                  </h3>
+                  <span className="rounded-full bg-[#FAE4E0] px-2.5 py-1 text-[10.5px] font-bold text-[#C25B4F]">ملغي</span>
+                </div>
+                <div>
+                  <p className="text-[10px] font-semibold text-[var(--color-text-muted)]">سبب الإلغاء</p>
+                  <p className="text-[12.5px] font-bold text-[#8A3A2F]">{selectedOrder.cancellationReason || "—"}</p>
+                </div>
+                {(selectedOrder.cancelledAt || selectedOrder.cancelledByName) && (
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#F0D3CD] pt-2 text-[11px] font-semibold text-[var(--color-text-muted)]">
+                    <span>{selectedOrder.cancelledByName || "موظف"}</span>
+                    {selectedOrder.cancelledAt && <span>{formatDate(selectedOrder.cancelledAt)}</span>}
+                  </div>
+                )}
+              </div>
+            ) : (
+              <div className="space-y-3 rounded-[14px] border border-[var(--color-border)] bg-[var(--color-surface-secondary)] p-4">
+                <h3 className="text-[11px] font-black tracking-wide text-[#B45243]">إلغاء الطلب</h3>
+                <textarea
+                  rows={2}
+                  maxLength={500}
+                  value={cancelReasonDraft}
+                  onChange={(e) => setCancelReasonDraft(e.target.value)}
+                  placeholder="اكتب سبب الإلغاء..."
+                  className="w-full resize-none rounded-[10px] border border-[var(--color-control-border)] bg-[var(--color-surface)] px-3 py-2 text-[12px] font-semibold text-[var(--color-text-primary)] placeholder-[var(--color-text-muted)] focus:border-[var(--color-primary-border)] focus:outline-none focus:ring-2 focus:ring-[var(--color-primary-border)]/20"
+                />
+                <button
+                  type="button"
+                  onClick={() => void cancelSelectedOrder()}
+                  disabled={cancellingOrder || !cancelReasonDraft.trim()}
+                  className="inline-flex items-center justify-center gap-1.5 rounded-full border border-[#E7C6C0] bg-[#FBF0ED] px-4 py-2 text-[11px] font-bold text-[#B45243] transition-colors hover:bg-[#F7E3DE] disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  <XCircle className="h-3.5 w-3.5" />
+                  {cancellingOrder ? "جاري الإلغاء..." : "إلغاء الطلب"}
+                </button>
+              </div>
+            )}
 
             {/* الوجبات */}
             <div className="space-y-2">

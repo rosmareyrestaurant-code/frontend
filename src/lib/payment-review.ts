@@ -1,7 +1,7 @@
 /**
  * قواعد مراجعة الدفع اليدوي (فودافون كاش / إنستاباي).
- * الطلب الإلكتروني النشط يفضل غير مؤكد لحد ما موظف مصرّح يسجّل القرار.
- * ورقة الطلب تُطبع للمراجعة، والتجهيز/التسليم مقفول قبل التأكيد من الـ API.
+ * قرار الدفع مستقل تماماً عن حالة الطلب: تسجيل الدفع لا يغيّر حالة الطلب،
+ * وإلغاء الطلب لا يغيّر حالة الدفع.
  */
 import type { PaymentReviewDecision } from "@/types/admin";
 
@@ -24,11 +24,6 @@ type ReviewOrder = {
   } | null;
 };
 
-type GateOrder = ReviewOrder & {
-  paymentMethod?: string | null;
-  status?: string | null;
-};
-
 /** القرار الفعلي للدفع: قرار المراجعة الجديد أو القيم القديمة التوافقية */
 export function getPaymentDecision(order: ReviewOrder): PaymentReviewDecision {
   const decision = order.paymentVerification?.decision;
@@ -42,17 +37,4 @@ export function getPaymentDecision(order: ReviewOrder): PaymentReviewDecision {
 
 export function isPaymentConfirmed(order: ReviewOrder): boolean {
   return getPaymentDecision(order) === "paid";
-}
-
-/**
- * دفعة إلكترونية لم يؤكدها موظف مصرّح بعد.
- * القفل على الطلبات النشطة (pending) عشان الطلبات القديمة المسلّمة
- * تفضل قابلة للطباعة/المراجعة من غير ما نغيّر حالتها.
- */
-export function awaitingPaymentReview(order: GateOrder): boolean {
-  return (
-    isOnlinePaymentMethod(order.paymentMethod) &&
-    !isPaymentConfirmed(order) &&
-    order.status === "pending"
-  );
 }

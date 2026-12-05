@@ -7,7 +7,7 @@ import Image from "next/image";
 import Link from "next/link";
 import {
   CheckCircle2, Clock, MapPin, Phone, User, StickyNote,
-  ShoppingBag, ArrowLeft, Loader2, Truck, Copy, Check, Star,
+  ShoppingBag, ArrowLeft, Loader2, Truck, Copy, Check, Star, XCircle,
 } from "lucide-react";
 import { readLastOrder, readCurrentOrder } from "@/lib/clientStorage";
 import { reverseGeocode } from "@/lib/geocode";
@@ -193,7 +193,6 @@ function OrderConfirmationInner() {
     );
   }
 
-  const isDelivered = order.orderStatus === "delivered";
   const isCancelled = order.orderStatus === "cancelled";
 
   return (
@@ -204,14 +203,12 @@ function OrderConfirmationInner() {
         <div className={`flex items-start gap-3 rounded-2xl border p-4 bg-[var(--color-primary)] ${
           isCancelled ? "border-[var(--color-danger)]" : "border-[var(--color-primary-border)]"
         }`}>
-          {isDelivered
-            ? <CheckCircle2 className="h-7 w-7 text-[var(--color-text-on-primary)] shrink-0" />
+          {isCancelled
+            ? <XCircle className="h-7 w-7 text-[var(--color-text-on-primary)] shrink-0" />
             : <Clock className="h-7 w-7 text-[var(--color-text-on-primary)] shrink-0" />}
           <div className="min-w-0 flex-1">
             <h1 className="text-base sm:text-lg font-black text-[var(--color-text-on-primary)]">
-              {isDelivered ? "تم تسليم طلبك!" :
-               isCancelled ? "تم إلغاء الطلب" :
-               "طلبك في الطريق إليك"}
+              {isCancelled ? "تم إلغاء الطلب" : "طلبك في الطريق إليك"}
             </h1>
             <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-[var(--color-text-on-primary)]/85 mt-1">
               <span className="text-[var(--color-text-on-primary)]/85">رقم الطلب:</span>

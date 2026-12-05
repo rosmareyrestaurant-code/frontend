@@ -27,18 +27,14 @@ import { useToast } from "@/components/admin/shared/Toast";
 import type { DashboardStats, AdminOrder } from "@/types/admin";
 
 // Mock Data معطّلة — الداشبورد بتقرأ الإحصائيات من الـ API
-import { ORDER_STATUSES } from "@/lib/constants";
-
 const EMPTY_STATS: DashboardStats = {
   totalOrders: 0,
-  newOrders: 0,
   totalRevenue: 0,
+  nonCancelledOrders: 0,
+  cancelledOrders: 0,
+  cancelledRevenue: 0,
   totalProducts: 0,
   totalCustomers: 0,
-  ordersByStatus: ORDER_STATUSES.reduce(
-    (acc, s) => ({ ...acc, [s]: 0 }),
-    {} as DashboardStats["ordersByStatus"]
-  ),
   recentOrders: [],
   topProducts: [],
   salesByDay: [],
@@ -97,7 +93,6 @@ export default function DashboardPage() {
   }, [loadStats]);
 
   const recentOrders: AdminOrder[] = (stats.recentOrders ?? []).slice(0, 5);
-  const pendingOrders = stats.ordersByStatus?.pending ?? 0;
 
   const topProducts = (stats.topProducts ?? []).slice(0, 6);
   const monthlySales = stats.monthlySales ?? [];
@@ -118,7 +113,7 @@ export default function DashboardPage() {
 
   return (
     <div className="space-y-4 sm:space-y-5">
-      <AdminWelcomeHero pendingOrders={pendingOrders} />
+      <AdminWelcomeHero />
 
       {/* بطاقات الإحصائيات */}
       <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">

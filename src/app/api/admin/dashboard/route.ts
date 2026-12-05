@@ -1,16 +1,12 @@
-import { NextRequest } from "next/server";
 import { connectToDatabase } from "@/lib/mongodb";
 import { OrderModel } from "@/models/Order";
 import { ProductModel } from "@/models/Product";
 import { success, serverError, AppError } from "@/lib/api-response";
 import { requireAdmin } from "@/lib/auth";
 import { toAdminOrder } from "@/lib/serialize";
-import type { OrderStatus } from "@/types/admin";
-import { ORDER_STATUSES } from "@/lib/constants";
-
 
 export const instant = false;
-export async function GET(_req: NextRequest) {
+export async function GET() {
   try {
     await requireAdmin();
     await connectToDatabase();
@@ -23,9 +19,8 @@ export async function GET(_req: NextRequest) {
 
     const [
       totalOrders,
-      newOrders,
       totalProducts,
-      ordersByStatusRaw,
+      cancelledStatsRaw,
       recentOrderDocs,
       topProductsRaw,
       salesByDayRaw,
@@ -33,11 +28,30 @@ export async function GET(_req: NextRequest) {
       thisMonthRaw,
     ] = await Promise.all([
       OrderModel.countDocuments(),
-      OrderModel.countDocuments({ orderStatus: "pending" }),
       ProductModel.countDocuments({ isVisible: true }),
-      // توزيع الطلبات حسب الحالة
-      OrderModel.aggregate([
-        { $group: { _id: "$orderStatus", count: { $sum: 1 } } },
+      // عدد وقيمة الطلبات الملغاة — الحالة التشغيلية الوحيدة المتبقية
+      OrderModel.aggregate<{
+        _id: null;
+        cancelledOrders: number;
+        cancelledRevenue: number;
+      }>([
+        {
+          $group: {
+            _id: null,
+            cancelledOrders: {
+              $sum: { $cond: [{ $eq: ["$orderStatus", "cancelled"] }, 1, 0] },
+            },
+            cancelledRevenue: {
+              $sum: {
+                $cond: [
+                  { $eq: ["$orderStatus", "cancelled"] },
+                  { $ifNull: ["$total", 0] },
+                  0,
+                ],
+              },
+            },
+          },
+        },
       ]),
       // آخر 10 طلبات
       OrderModel.find()
@@ -46,6 +60,7 @@ export async function GET(_req: NextRequest) {
         .lean(),
       // أكثر المنتجات طلباً
       OrderModel.aggregate([
+        { $match: { orderStatus: { $ne: "cancelled" } } },
         { $unwind: "$items" },
         {
           $group: {
@@ -66,7 +81,7 @@ export async function GET(_req: NextRequest) {
         { $sort: { count: -1 } },
         { $limit: 10 },
       ]),
-      // مبيعات آخر 30 يوم
+      // مبيعات آخر 30 يوم (بدون الملغي)
       OrderModel.aggregate([
         {
           $match: {
@@ -100,7 +115,7 @@ export async function GET(_req: NextRequest) {
           },
         },
       ]),
-      // ملخص الشهر الحالي
+      // ملخص الشهر الحالي (بدون الملغي)
       OrderModel.aggregate([
         {
           $match: {
@@ -124,15 +139,10 @@ export async function GET(_req: NextRequest) {
       (r) => r.length,
     );
 
-    // بناء Map للحالات
-    const ordersByStatus: Record<OrderStatus, number> = {} as Record<
-      OrderStatus,
-      number
-    >;
-    for (const s of ORDER_STATUSES) ordersByStatus[s] = 0;
-    for (const r of ordersByStatusRaw as { _id: string; count: number }[]) {
-      if (r._id in ordersByStatus) ordersByStatus[r._id as OrderStatus] = r.count;
-    }
+    const cancelledStats = cancelledStatsRaw[0];
+    const cancelledOrders = cancelledStats?.cancelledOrders ?? 0;
+    const cancelledRevenue = cancelledStats?.cancelledRevenue ?? 0;
+    const nonCancelledOrders = Math.max(0, totalOrders - cancelledOrders);
 
     // مبيعات آخر 6 شهور — بنكمّل الشهور الفاضية بأصفار
     const AR_MONTHS = [
@@ -165,11 +175,12 @@ export async function GET(_req: NextRequest) {
 
     return success({
       totalOrders,
-      newOrders,
       totalRevenue,
+      nonCancelledOrders,
+      cancelledOrders,
+      cancelledRevenue,
       totalProducts,
       totalCustomers,
-      ordersByStatus,
       recentOrders: recentOrderDocs.map((o) =>
         toAdminOrder(o as Parameters<typeof toAdminOrder>[0]),
       ),

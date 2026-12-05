@@ -270,8 +270,13 @@ export const createOrderSchema = z.object({
 });
 
 /* ─── إدارة الطلبات ──────────────────────────────────────────────── */
-export const updateOrderStatusSchema = z.object({
-  status: z.enum(["pending", "delivered", "cancelled"]),
+/** الإلغاء هو التغيير الوحيد المسموح على حالة الطلب — والسبب مطلوب */
+export const cancelOrderSchema = z.object({
+  reason: z
+    .string()
+    .trim()
+    .min(1, "اكتب سبب الإلغاء")
+    .max(500, "سبب الإلغاء طويل جداً"),
 });
 
 /** مراجعة المدير لدفعة تحويل إلكتروني: تأكيد استلام المبلغ أو رفض التحويل */

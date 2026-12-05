@@ -6,6 +6,7 @@ import { Check, Copy, Loader2, ShieldCheck, Upload, X } from "lucide-react";
 import type { PaymentMethod } from "@/types";
 import { IMAGE_UPLOAD } from "@/lib/constants";
 import { VodafoneCashIcon, InstaPayIcon, CashPayIcon } from "./PaymentBrandIcons";
+import PaymentProofShareButton from "./PaymentProofShareButton";
 
 export interface PaymentConfig {
   vodafoneCashNumber: string;
@@ -19,6 +20,15 @@ interface PaymentMethodPickerProps {
   onProofChange: (url: string, publicId: string) => void;
   config: PaymentConfig;
   showMessage: (message: string, type?: "success" | "error" | "warning" | "info") => void;
+  /** بيانات مشاركة صورة التحويل على واتساب بعد نجاح الرفع */
+  share?: {
+    customerName: string;
+    customerPhone: string;
+    orderRef: string;
+    amount: number;
+    whatsappNumber: string;
+    onShareStarted?: () => void;
+  };
 }
 
 const OPTIONS: { value: PaymentMethod; label: string; icon: React.ElementType }[] = [
@@ -29,7 +39,7 @@ const OPTIONS: { value: PaymentMethod; label: string; icon: React.ElementType }[
 
 export default function PaymentMethodPicker({
   method, onMethodChange, proofUrl, onProofChange,
-  config, showMessage,
+  config, showMessage, share,
 }: PaymentMethodPickerProps) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
@@ -154,22 +164,38 @@ export default function PaymentMethodPicker({
               onChange={(e) => handleFile(e.target.files?.[0])} />
 
             {proofUrl ? (
-              <div className="flex items-center gap-3 rounded-lg border border-[var(--color-border)] bg-[var(--color-page-background)] p-2">
-                <div className="relative h-14 w-14 shrink-0 overflow-hidden rounded-md bg-[var(--color-page-background)]">
-                  <Image src={proofUrl} alt="صورة التحويل" fill sizes="56px" className="object-cover" />
+              <div className="space-y-2">
+                <div className="flex items-center gap-3 rounded-lg border border-[var(--color-border)] bg-[var(--color-page-background)] p-2">
+                  <div className="relative h-14 w-14 shrink-0 overflow-hidden rounded-md bg-[var(--color-page-background)]">
+                    <Image src={proofUrl} alt="صورة التحويل" fill sizes="56px" className="object-cover" />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-[11px] font-bold text-emerald-400">تم رفع صورة التحويل</p>
+                    <p className="text-[10px] text-[var(--color-text-muted)]">يمكنك استبدالها لو رفعت صورة غلط.</p>
+                  </div>
+                  <button type="button" onClick={() => { onProofChange("", ""); inputRef.current?.click(); }}
+                    className="rounded-md border border-[var(--color-border)] px-2 py-1 text-[10px] font-bold text-[var(--color-text-muted)] hover:text-white">
+                    استبدال
+                  </button>
+                  <button type="button" onClick={() => onProofChange("", "")} aria-label="إزالة الصورة"
+                    className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-[var(--color-text-muted)] hover:bg-red-500/15 hover:text-red-400">
+                    <X className="h-3.5 w-3.5" />
+                  </button>
                 </div>
-                <div className="min-w-0 flex-1">
-                  <p className="text-[11px] font-bold text-emerald-400">تم رفع صورة التحويل</p>
-                  <p className="text-[10px] text-[var(--color-text-muted)]">يمكنك استبدالها لو رفعت صورة غلط.</p>
-                </div>
-                <button type="button" onClick={() => { onProofChange("", ""); inputRef.current?.click(); }}
-                  className="rounded-md border border-[var(--color-border)] px-2 py-1 text-[10px] font-bold text-[var(--color-text-muted)] hover:text-white">
-                  استبدال
-                </button>
-                <button type="button" onClick={() => onProofChange("", "")} aria-label="إزالة الصورة"
-                  className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-[var(--color-text-muted)] hover:bg-red-500/15 hover:text-red-400">
-                  <X className="h-3.5 w-3.5" />
-                </button>
+
+                {share && (
+                  <PaymentProofShareButton
+                    proofUrl={proofUrl}
+                    whatsappNumber={share.whatsappNumber}
+                    customerName={share.customerName}
+                    customerPhone={share.customerPhone}
+                    orderRef={share.orderRef}
+                    amount={share.amount}
+                    paymentMethodLabel={methodLabel}
+                    showMessage={showMessage}
+                    onShareStarted={share.onShareStarted}
+                  />
+                )}
               </div>
             ) : (
               <button type="button" onClick={() => inputRef.current?.click()} disabled={uploading}

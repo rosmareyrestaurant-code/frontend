@@ -1,5 +1,5 @@
 import mongoose, { Schema, model } from "mongoose";
-import { ORDER_STATUSES } from "@/lib/constants";
+import { ORDER_DB_STATUSES } from "@/lib/constants";
 
 const orderItemSchema = new Schema(
   {
@@ -88,12 +88,17 @@ const orderSchema = new Schema(
     },
     orderStatus: {
       type: String,
-      enum: ORDER_STATUSES,
-      default: "pending",
+      // القيم القديمة محفوظة للقراءة والتوافق؛ الطلبات الجديدة لا تُسند لها حالة تشغيلية.
+      enum: ORDER_DB_STATUSES,
       index: true,
     },
     notes: { type: String, default: "" },
     cashierNote: { type: String, default: "" },
+    // ─── تدقيق الإلغاء — مستقل عن notes وcashierNote وحقول الدفع ───
+    cancellationReason: { type: String, default: "" },
+    cancelledAt: { type: Date, default: null },
+    cancelledBy: { type: String, default: "" },
+    cancelledByName: { type: String, default: "" },
     // ─── طابور الطباعة (لا علاقة له بحالة الدفع) ───
     printState: {
       type: String,

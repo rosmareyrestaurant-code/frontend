@@ -283,10 +283,10 @@ function buildSingleHtml(
   /* table-layout: fixed بياخد العرض من صف الرأس/colgroup؛ الأعمدة هنا هي المصدر الوحيد */
   .receipt-table col.col-qty { width: 10mm; }
   .receipt-table col.col-name { width: auto; }
-  .receipt-table col.col-price { width: 12mm; }
-  .receipt-table col.col-amount { width: 14mm; }
+  .receipt-table col.col-price { width: 11mm; }
+  .receipt-table col.col-amount { width: 15mm; }
   th {
-    font-size: 14px; font-weight: 900; color: #000; text-align: right;
+    font-size: 12px; font-weight: 900; color: #000; text-align: right;
     padding: 0 1mm 2mm; border-bottom: 2px solid #000; line-height: 1.4;
   }
   th.left { text-align: left; }
@@ -296,11 +296,12 @@ function buildSingleHtml(
     word-break: break-word; overflow-wrap: anywhere;
   }
   td.qty { font-size: 13px; font-weight: 900; text-align: center; padding-left: 0.6mm; padding-right: 0.6mm; }
-  td.name { width: auto; }
-  .item-name { font-weight: 900; font-size: 13px; line-height: 1.4; }
+  /* اسم الصنف ما يتقطعش في نص الكلمة؛ لو طويل ينزل ككلمة كاملة لسطر جديد */
+  td.name { width: auto; padding-left: 0.6mm; padding-right: 0.6mm; word-break: keep-all; overflow-wrap: normal; }
+  .item-name { font-weight: 900; font-size: 12px; line-height: 1.4; word-break: keep-all; overflow-wrap: normal; }
   td.price { text-align: left; font-variant-numeric: tabular-nums; font-weight: 700; font-size: 13px; }
   td.amount { text-align: left; font-weight: 900; font-variant-numeric: tabular-nums; font-size: 13px; }
-  .small { font-size: 11px; font-weight: 700; line-height: 1.4; margin-top: 0.5mm; overflow-wrap: anywhere; }
+  .small { font-size: 11px; font-weight: 700; line-height: 1.4; margin-top: 0.5mm; word-break: keep-all; overflow-wrap: normal; }
   .item-note { font-size: 13px; font-weight: 700; color: #000; padding: 1mm 1mm 2.2mm; border-bottom: 1.5px solid #000; line-height: 1.5; overflow-wrap: anywhere; word-break: break-word; }
   .notes { border: 2px solid #000; padding: 2.2mm; margin-top: 3mm; }
   .notes-title { font-size: 14px; font-weight: 900; line-height: 1.4; }

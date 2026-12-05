@@ -1,6 +1,12 @@
+/**
+ * PATCH /api/admin/orders/:id/status
+ * التغيير الوحيد المسموح على حالة الطلب هو الإلغاء، مع سبب إلزامي.
+ * لا توجد انتقالات تشغيلية أخرى، والإلغاء لا يمس الدفع أو الملاحظات أو الطباعة.
+ */
 import { NextRequest } from "next/server";
 import { connectToDatabase } from "@/lib/mongodb";
 import { OrderModel } from "@/models/Order";
+import { AdminModel } from "@/models/Admin";
 import {
   success,
   notFound,
@@ -9,68 +15,61 @@ import {
   AppError,
 } from "@/lib/api-response";
 import { requireStaff } from "@/lib/auth";
-import { awaitingPaymentReview } from "@/lib/payment-review";
 import { toAdminOrder } from "@/lib/serialize";
-import { updateOrderStatusSchema } from "@/lib/validation";
-import { ORDER_STATUS_TRANSITIONS } from "@/types/admin";
-import type { OrderStatus } from "@/types/admin";
-
+import { cancelOrderSchema } from "@/lib/validation";
 
 export const instant = false;
+
 export async function PATCH(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> },
 ) {
   try {
-    await requireStaff();
+    const session = await requireStaff();
     const { id } = await params;
 
-    const body = await req.json();
-    const parsed = updateOrderStatusSchema.safeParse(body);
+    const body = await req.json().catch(() => null);
+    const parsed = cancelOrderSchema.safeParse(body);
     if (!parsed.success)
-      return badRequest(parsed.error.issues[0]?.message ?? "حالة غير صحيحة");
-
-    const { status: newStatus } = parsed.data;
+      return badRequest(parsed.error.issues[0]?.message ?? "سبب الإلغاء مطلوب");
 
     await connectToDatabase();
-    const order = await OrderModel.findById(id);
-    if (!order) return notFound("الطلب غير موجود");
 
-    const currentStatus = order.orderStatus as OrderStatus;
-    const allowed = ORDER_STATUS_TRANSITIONS[currentStatus];
+    const admin = await AdminModel.findById(session.adminId)
+      .select({ name: 1 })
+      .lean();
+    const adminName =
+      (admin as { name?: string } | null)?.name || session.email;
 
-    if (!allowed.includes(newStatus as OrderStatus)) {
-      return badRequest(
-        `لا يمكن تغيير الحالة من "${currentStatus}" إلى "${newStatus}"`,
-        "INVALID_TRANSITION",
-      );
+    const now = new Date();
+
+    /*
+     * الحجز الذري على orderStatus يمنع إلغاء الطلب مرتين حتى لو ضغط
+     * موظفان في نفس اللحظة. الطلبات القديمة بدون orderStatus تُطابق $ne.
+     */
+    const updated = await OrderModel.findOneAndUpdate(
+      { _id: id, orderStatus: { $ne: "cancelled" } },
+      {
+        $set: {
+          orderStatus: "cancelled",
+          cancellationReason: parsed.data.reason,
+          cancelledAt: now,
+          cancelledBy: session.adminId,
+          cancelledByName: adminName,
+        },
+      },
+      { returnDocument: "after", runValidators: true },
+    ).lean();
+
+    if (!updated) {
+      const exists = await OrderModel.exists({ _id: id });
+      if (!exists) return notFound("الطلب غير موجود");
+      return badRequest("الطلب ملغي بالفعل", "ORDER_ALREADY_CANCELLED");
     }
-
-    if (
-      newStatus === "delivered" &&
-      awaitingPaymentReview({
-        paymentMethod: order.paymentMethod,
-        paymentStatus: order.paymentStatus,
-        status: currentStatus,
-        paymentVerification: order.paymentVerification
-          ? {
-              decision: order.paymentVerification.decision,
-              reviewedBy: order.paymentVerification.reviewedBy,
-              reviewedByName: order.paymentVerification.reviewedByName,
-              reviewedAt: order.paymentVerification.reviewedAt,
-            }
-          : undefined,
-      })
-    ) {
-      return badRequest("مراجعة الدفع أولاً", "PAYMENT_REVIEW_REQUIRED");
-    }
-
-    order.orderStatus = newStatus;
-    await order.save();
 
     return success(
-      toAdminOrder(order.toObject() as Parameters<typeof toAdminOrder>[0]),
-      `تم تحديث الحالة إلى: ${newStatus}`,
+      toAdminOrder(updated as Parameters<typeof toAdminOrder>[0]),
+      "تم إلغاء الطلب",
     );
   } catch (e) {
     if (e instanceof AppError)

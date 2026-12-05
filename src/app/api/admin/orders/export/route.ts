@@ -2,12 +2,15 @@ import { NextRequest } from "next/server";
 import { connectToDatabase } from "@/lib/mongodb";
 import { OrderModel } from "@/models/Order";
 import { requireStaff } from "@/lib/auth";
-import { ORDER_STATUSES } from "@/lib/constants";
 import { toAdminOrder } from "@/lib/serialize";
 import { buildCsv, cairoTimestamp, csvResponse } from "@/lib/csv";
 import { AppError, serverError } from "@/lib/api-response";
-import { ORDER_STATUS_LABELS, PAYMENT_METHOD_LABELS } from "@/types/admin";
+import { PAYMENT_METHOD_LABELS } from "@/types/admin";
 import { isOnlinePaymentMethod, isPaymentVerified } from "@/lib/payment-review";
+import {
+  buildCairoCreatedAtFilter,
+  resolveOrderDateRange,
+} from "@/lib/cairo-date";
 
 export const instant = false;
 
@@ -21,24 +24,29 @@ export async function GET(req: NextRequest) {
     const sp = req.nextUrl.searchParams;
     const q = sp.get("q")?.trim();
     const status = sp.get("status");
-    const dateFrom = sp.get("dateFrom");
-    const dateTo = sp.get("dateTo");
 
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const filter: Record<string, any> = {};
-    if (status && status !== "all" && ORDER_STATUSES.includes(status as never)) {
-      filter.orderStatus = status;
+    if (status === "cancelled") {
+      filter.orderStatus = "cancelled";
+    } else if (status === "non-cancelled") {
+      // يشمل الطلبات القديمة بدون orderStatus أو بحالات pending/delivered
+      filter.orderStatus = { $ne: "cancelled" };
     }
-    if (dateFrom || dateTo) {
-      filter.createdAt = {};
-      if (dateFrom) filter.createdAt.$gte = new Date(dateFrom);
-      if (dateTo) filter.createdAt.$lte = new Date(dateTo + "T23:59:59Z");
-    }
+    const dateRange = resolveOrderDateRange({
+      preset: sp.get("datePreset"),
+      date: sp.get("date"),
+      dateFrom: sp.get("dateFrom"),
+      dateTo: sp.get("dateTo"),
+    });
+    const createdAtFilter = buildCairoCreatedAtFilter(dateRange);
+    if (createdAtFilter) filter.createdAt = createdAtFilter;
     if (q) {
       filter.$or = [
         { orderNumber: { $regex: q, $options: "i" } },
         { customerName: { $regex: q, $options: "i" } },
         { customerPhone: { $regex: q, $options: "i" } },
+        { transactionReference: { $regex: q, $options: "i" } },
       ];
     }
 
@@ -77,8 +85,12 @@ export async function GET(req: NextRequest) {
         PAYMENT_METHOD_LABELS[order.paymentMethod] ?? order.paymentMethod,
         paymentState,
         order.transactionReference ?? "",
-        ORDER_STATUS_LABELS[order.status] ?? order.status,
+        order.status === "cancelled" ? "ملغي" : "",
+        order.cancellationReason ?? "",
+        order.cancelledAt ? cairoTimestamp(order.cancelledAt) : "",
+        order.cancelledByName ?? "",
         order.notes ?? "",
+        order.cashierNote ?? "",
       ];
     });
 
@@ -99,7 +111,11 @@ export async function GET(req: NextRequest) {
         "حالة الدفع",
         "مرجع العملية",
         "الحالة",
-        "ملاحظات",
+        "سبب الإلغاء",
+        "وقت الإلغاء",
+        "ألغاه",
+        "ملاحظة العميل",
+        "ملاحظة الكاشير",
       ],
       rows,
     );

@@ -72,7 +72,7 @@ function readSoundPreference(): boolean {
 export function useNewOrders() {
   const [notifications, setNotifications] = useState<NewOrderNotification[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
-  const [pendingCount, setPendingCount] = useState(0);
+  const [activeCount, setActiveCount] = useState(0);
   // Lazy initializer reads the persisted preference on the client. The value is
   // only shown inside the notification dropdown (closed on first render), so
   // there is no hydration mismatch.
@@ -121,7 +121,7 @@ export function useNewOrders() {
       } catch {
         /* ignore */
       }
-      setPendingCount(d.data.pendingCount ?? 0);
+      setActiveCount(d.data.activeCount ?? 0);
 
       if (orders.length > 0) {
         setNotifications((prev) => {
@@ -188,7 +188,7 @@ export function useNewOrders() {
   return {
     notifications,
     unreadCount,
-    pendingCount,
+    activeCount,
     soundEnabled,
     markAllRead,
     toggleSound,

@@ -462,7 +462,7 @@ export function ShopProvider({ children }: { children: React.ReactNode }) {
         couponPercent: serverCouponPercent,
         couponDiscount: serverCouponDiscount,
         total: serverTotal,
-        status: "pending",
+        status: "active",
         createdAt: new Date().toISOString(),
       };
 
@@ -505,7 +505,7 @@ export function ShopProvider({ children }: { children: React.ReactNode }) {
         couponPercent: couponPercentSummary,
         couponDiscount,
         total,
-        status: "pending",
+        status: "active",
         createdAt: new Date().toISOString(),
       };
       return tempOrder;

@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   ArrowRight, CheckCircle2, AlertTriangle,
   User, Phone, MapPin, StickyNote, Loader2, Pencil, Truck,
@@ -13,6 +13,7 @@ import { useDeliveryQuote } from "@/hooks/useDeliveryQuote";
 import { useStoreToast } from "@/components/common/StoreToast";
 import { CustomerInfo, Order, PaymentMethod } from "@/types";
 import { SITE_CONTACT } from "@/data/siteConfig";
+import { extractWhatsAppNumber } from "@/lib/whatsapp-share";
 import PaymentMethodPicker, { PaymentConfig } from "./PaymentMethodPicker";
 
 export interface PlacedOrderResult {
@@ -21,15 +22,28 @@ export interface PlacedOrderResult {
   orderNumber: string;
 }
 
+export interface PaymentSelectionState {
+  method: PaymentMethod;
+  proofUrl: string;
+  proofPublicId: string;
+}
+
 interface OrderReviewStepProps {
   customer: CustomerInfo;
+  /** اختيار الدفع وصورة التحويل المحفوظين في حالة السلة/الجلسة */
+  initialPayment?: PaymentSelectionState;
+  onPaymentChange?: (payment: PaymentSelectionState) => void;
+  /** مرجع مؤقت للطلب قبل إنشائه — يظهر في رسالة واتساب */
+  orderRef?: string;
+  onShareStarted?: () => void;
   onEditInfo: () => void;                    // رجوع لتعديل بيانات العميل
   onConfirmed: (result: PlacedOrderResult) => void; // بعد التأكيد الناجح
   onCancelAll: () => void;                   // إلغاء وإغلاق
 }
 
 export default function OrderReviewStep({
-  customer, onEditInfo, onConfirmed, onCancelAll,
+  customer, initialPayment, onPaymentChange, orderRef, onShareStarted,
+  onEditInfo, onConfirmed, onCancelAll,
 }: OrderReviewStepProps) {
   const { cart, subtotal, couponDiscount, placeOrderAsync } = useShop();
   const { activeZones } = useDelivery();
@@ -47,13 +61,29 @@ export default function OrderReviewStep({
 
   const [confirming, setConfirming]           = useState(false);
   const [showCancelConfirm, setShowCancelConfirm] = useState(false);
-  const [paymentMethod, setPaymentMethod]     = useState<PaymentMethod>("cash");
-  const [proofUrl, setProofUrl]               = useState("");
-  const [proofPublicId, setProofPublicId]     = useState("");
+  const [paymentMethod, setPaymentMethod]     = useState<PaymentMethod>(initialPayment?.method ?? "cash");
+  const [proofUrl, setProofUrl]               = useState(initialPayment?.proofUrl ?? "");
+  const [proofPublicId, setProofPublicId]     = useState(initialPayment?.proofPublicId ?? "");
   const [paymentConfig, setPaymentConfig]     = useState<PaymentConfig>({
     vodafoneCashNumber: SITE_CONTACT.phone,
     instapayAccount: SITE_CONTACT.phone,
   });
+  const [whatsappNumber, setWhatsappNumber]   = useState(extractWhatsAppNumber());
+
+  // نحتفظ بآخر callback في ref عشان ما نعيد تشغيل الحفظ مع كل render
+  const onPaymentChangeRef = useRef(onPaymentChange);
+  useEffect(() => {
+    onPaymentChangeRef.current = onPaymentChange;
+  }, [onPaymentChange]);
+
+  // أي تغيير في طريقة الدفع/صورة التحويل يتخزّن في مسودة الطلب فورًا
+  useEffect(() => {
+    onPaymentChangeRef.current?.({
+      method: paymentMethod,
+      proofUrl,
+      proofPublicId,
+    });
+  }, [paymentMethod, proofUrl, proofPublicId]);
 
   useEffect(() => {
     let cancelled = false;
@@ -65,12 +95,14 @@ export default function OrderReviewStep({
           vodafoneCashNumber: d.data.vodafoneCashNumber || SITE_CONTACT.phone,
           instapayAccount: d.data.instapayAccount || SITE_CONTACT.phone,
         });
+        setWhatsappNumber(extractWhatsAppNumber(d.data.socialLinks?.whatsapp));
       })
       .catch(() => {});
     return () => { cancelled = true; };
   }, []);
 
   const proofMissing = paymentMethod !== "cash" && !proofUrl;
+  const finalTotal = Math.max(0, subtotal - couponDiscount) + deliveryAmount;
 
   const handleConfirm = async () => {
     if (proofMissing) {
@@ -173,7 +205,7 @@ export default function OrderReviewStep({
           </div>
           <div className="flex justify-between text-sm font-black text-white pt-2 border-t border-[var(--color-border)]">
             <span>الإجمالي النهائي</span>
-            <span className="text-[var(--color-primary)] text-base">{Math.max(0, subtotal - couponDiscount) + deliveryAmount} ج.م</span>
+            <span className="text-[var(--color-primary)] text-base">{finalTotal} ج.م</span>
           </div>
         </div>
 
@@ -213,6 +245,14 @@ export default function OrderReviewStep({
           onProofChange={(url, pid) => { setProofUrl(url); setProofPublicId(pid); }}
           config={paymentConfig}
           showMessage={showMessage}
+          share={{
+            customerName: customer.name,
+            customerPhone: customer.phone,
+            orderRef: orderRef ?? "",
+            amount: finalTotal,
+            whatsappNumber,
+            onShareStarted,
+          }}
         />
       </div>
 

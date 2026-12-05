@@ -4,32 +4,21 @@
  */
 
 // ─── حالات الطلب ───────────────────────────────────────────────────
-export type OrderStatus = "pending" | "delivered" | "cancelled";
+/**
+ * حالة الإلغاء فقط تُعرض للمستخدم؛ "active" قيمة داخلية للطلب العادي.
+ * الطلب غير الملغي لا يمر بحالات تشغيلية أخرى.
+ */
+export type OrderStatus = "active" | "cancelled";
 
-export const ORDER_STATUS_LABELS: Record<OrderStatus, string> = {
-  pending: "قيد الانتظار",
-  delivered: "تم التسليم",
+export const ORDER_STATUS_LABELS: Pick<Record<OrderStatus, string>, "cancelled"> = {
   cancelled: "ملغي",
 };
 
-export const ORDER_STATUS_COLORS: Record<
-  OrderStatus,
-  { bg: string; text: string; border: string }
-> = {
-  pending: { bg: "#facc15/15", text: "#facc15", border: "#facc15/30" },
-  delivered: { bg: "#22c55e/15", text: "#22c55e", border: "#22c55e/30" },
-  cancelled: { bg: "#f87171/15", text: "#f87171", border: "#f87171/30" },
-};
-
-/** الحالات التي يُسمح للعميل بإلغاء الطلب عندها */
-export const CUSTOMER_CANCELABLE_STATUSES: OrderStatus[] = ["pending"];
-
-/** انتقالات الحالة المسموح بها (للأدمن) */
-export const ORDER_STATUS_TRANSITIONS: Record<OrderStatus, OrderStatus[]> = {
-  pending: ["delivered", "cancelled"],
-  delivered: [],
-  cancelled: [],
-};
+/**
+ * قيم حالة الطلب القديمة المحفوظة في قاعدة البيانات.
+ * نحتفظ بها للتوافق مع الطلبات القديمة فقط — لا تُعرض في الواجهة.
+ */
+export type OrderDbStatus = "pending" | "delivered" | "cancelled";
 
 // ─── طريقة الدفع ───────────────────────────────────────────────────
 export type PaymentMethod = "cash" | "vodafone_cash" | "instapay";
@@ -147,6 +136,11 @@ export interface AdminOrder {
   paymentRejectionReason?: string;
   paymentRejectedAt?: string;
   status: OrderStatus;
+  /** سبب الإلغاء — منفصل تماماً عن ملاحظات العميل وملاحظات الكاشير */
+  cancellationReason?: string;
+  /** وقت الإلغاء ومن قام به — بيانات تدقيق */
+  cancelledAt?: string;
+  cancelledByName?: string;
   notes?: string;
   /** ملاحظة الكاشير: الدفع لم يصل / صورة التحويل غير واضحة ... إلخ */
   cashierNote?: string;
@@ -399,11 +393,15 @@ export interface MonthlySalesPoint {
 
 export interface DashboardStats {
   totalOrders: number;
-  newOrders: number;
+  /** صافي المبيعات = مجموع الطلبات غير الملغاة فقط */
   totalRevenue: number;
+  /** إجمالي الطلبات غير الملغاة */
+  nonCancelledOrders: number;
+  /** عدد وقيمة الطلبات الملغاة */
+  cancelledOrders: number;
+  cancelledRevenue: number;
   totalProducts: number;
   totalCustomers: number;
-  ordersByStatus: Record<OrderStatus, number>;
   recentOrders: AdminOrder[];
   topProducts: TopProductStat[];
   salesByDay: { date: string; total: number }[];
@@ -411,10 +409,26 @@ export interface DashboardStats {
   thisMonth: { orders: number; revenue: number; avgOrderValue: number };
 }
 
+// ─── إحصائيات الشيفت (كل الطلبات المطابقة للفلاتر) ─────────────────
+export interface OrderStats {
+  /** إجمالي عدد الطلبات المطابقة */
+  totalOrders: number;
+  /** إجمالي قيمة كل الطلبات المطابقة — بما فيها الملغاة */
+  totalValue: number;
+  /** عدد وقيمة الطلبات الملغاة */
+  cancelledOrders: number;
+  cancelledValue: number;
+  /** عدد وقيمة الطلبات غير الملغاة = صافي المبيعات */
+  nonCancelledOrders: number;
+  nonCancelledValue: number;
+}
+
 // ─── نوع فلتر الطلبات ──────────────────────────────────────────────
+export type OrderViewFilter = "all" | "cancelled" | "non-cancelled";
+
 export interface OrderFilters {
   search: string;
-  status: OrderStatus | "all";
+  status: OrderViewFilter;
   dateFrom: string;
   dateTo: string;
 }

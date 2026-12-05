@@ -19,7 +19,7 @@ export async function GET(req: NextRequest) {
     const sinceRaw = Number(req.nextUrl.searchParams.get("since"));
     const since = Number.isFinite(sinceRaw) && sinceRaw > 0 ? new Date(sinceRaw) : null;
 
-    const [newOrders, pendingCount] = await Promise.all([
+    const [newOrders, activeCount] = await Promise.all([
       since
         ? OrderModel.find({ createdAt: { $gt: since } })
             .sort({ createdAt: -1 })
@@ -27,7 +27,8 @@ export async function GET(req: NextRequest) {
             .select({ orderNumber: 1, customerName: 1, total: 1, createdAt: 1 })
             .lean()
         : Promise.resolve([]),
-      OrderModel.countDocuments({ orderStatus: "pending" }),
+      // كل الطلبات غير الملغاة — لا توجد حالات تشغيلية أخرى
+      OrderModel.countDocuments({ orderStatus: { $ne: "cancelled" } }),
     ]);
 
     const res = success({
@@ -38,7 +39,7 @@ export async function GET(req: NextRequest) {
         total: o.total,
         createdAt: o.createdAt instanceof Date ? o.createdAt.toISOString() : String(o.createdAt),
       })),
-      pendingCount,
+      activeCount,
       serverTime: Date.now(),
     });
     res.headers.set("Cache-Control", "no-store");

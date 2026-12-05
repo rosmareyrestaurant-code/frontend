@@ -5,7 +5,13 @@
  * - بنية بيانات السلة: مراجع فقط (productId/quantity/size/addons/notes) — الأسعار من السيرفر.
  */
 import { STORAGE_KEYS } from "./constants";
-import type { AppliedCoupon, CartItemInput, Order } from "@/types";
+import type {
+  AppliedCoupon,
+  CartItemInput,
+  CustomerInfo,
+  Order,
+  PaymentMethod,
+} from "@/types";
 
 const isClient = () => typeof window !== "undefined";
 
@@ -198,6 +204,85 @@ export function clearCurrentOrder(): void {
   if (!isClient()) return;
   try {
     window.localStorage.removeItem(CURRENT_ORDER_KEY);
+  } catch {
+    /* ignore */
+  }
+}
+
+/* ─── مسودة إتمام الطلب (customer + payment proof) ────────────────── */
+/** بنحفظها في sessionStorage عشان الرجوع من واتساب أو تحديث الصفحة ما يضيّعش البيانات */
+export interface CheckoutPaymentDraft {
+  method: PaymentMethod;
+  proofUrl: string;
+  proofPublicId: string;
+}
+
+export interface CheckoutDraft {
+  customer: CustomerInfo | null;
+  payment: CheckoutPaymentDraft;
+  /** مرجع مؤقت للطلب قبل إنشائه — يُستخدم في رسالة واتساب فقط */
+  orderRef: string;
+  /** يفتح السلة على خطوة المراجعة لما العميل يرجع من واتساب */
+  resumeReview: boolean;
+  updatedAt: number;
+}
+
+const PAYMENT_METHODS: PaymentMethod[] = ["cash", "vodafone_cash", "instapay"];
+
+function isCustomerInfo(value: unknown): value is CustomerInfo {
+  if (!value || typeof value !== "object") return false;
+  const customer = value as Partial<CustomerInfo>;
+  return (
+    typeof customer.name === "string" &&
+    typeof customer.phone === "string" &&
+    typeof customer.address === "string" &&
+    typeof customer.notes === "string"
+  );
+}
+
+export function readCheckoutDraft(): CheckoutDraft | null {
+  const data = readJSON<{ v: number; draft?: Partial<CheckoutDraft> } | null>(
+    STORAGE_KEYS.checkout,
+    null,
+  );
+  if (!data || data.v !== STORAGE_KEYS.version || !data.draft) return null;
+  const draft = data.draft;
+  const payment = draft.payment;
+  const method =
+    payment && PAYMENT_METHODS.includes(payment.method as PaymentMethod)
+      ? (payment.method as PaymentMethod)
+      : "cash";
+  return {
+    customer: isCustomerInfo(draft.customer) ? draft.customer : null,
+    payment: {
+      method,
+      proofUrl:
+        payment && typeof payment.proofUrl === "string" ? payment.proofUrl : "",
+      proofPublicId:
+        payment && typeof payment.proofPublicId === "string"
+          ? payment.proofPublicId
+          : "",
+    },
+    orderRef: typeof draft.orderRef === "string" ? draft.orderRef : "",
+    resumeReview: draft.resumeReview === true,
+    updatedAt:
+      typeof draft.updatedAt === "number" ? draft.updatedAt : Date.now(),
+  };
+}
+
+export function writeCheckoutDraft(
+  draft: Omit<CheckoutDraft, "updatedAt">,
+): void {
+  writeJSON(STORAGE_KEYS.checkout, {
+    v: STORAGE_KEYS.version,
+    draft: { ...draft, updatedAt: Date.now() },
+  });
+}
+
+export function clearCheckoutDraft(): void {
+  if (!isClient()) return;
+  try {
+    window.sessionStorage.removeItem(STORAGE_KEYS.checkout);
   } catch {
     /* ignore */
   }

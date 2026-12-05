@@ -1,17 +1,13 @@
 import { OrderStatus, ORDER_STATUS_LABELS } from "@/types/admin";
 
-const STATUS_STYLES: Record<OrderStatus, string> = {
-  pending: "bg-[#FEF3D9] text-[#B98A2C]",
-  delivered: "bg-[var(--color-primary-soft)] text-[#4F8A57]",
-  cancelled: "bg-[#FAE4E0] text-[#C25B4F]",
-};
-
 export function StatusBadge({ status }: { status: OrderStatus }) {
+  if (status !== "cancelled") return null;
+
   return (
     <span
-      className={`inline-flex items-center whitespace-nowrap rounded-full px-2.5 py-1 text-[10.5px] font-bold ${STATUS_STYLES[status]}`}
+      className="inline-flex items-center whitespace-nowrap rounded-full bg-[#FAE4E0] px-2.5 py-1 text-[10.5px] font-bold text-[#C25B4F]"
     >
-      {ORDER_STATUS_LABELS[status]}
+      {ORDER_STATUS_LABELS.cancelled}
     </span>
   );
 }

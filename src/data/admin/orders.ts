@@ -29,7 +29,7 @@ export const MOCK_ORDERS: AdminOrder[] = [
       item("drk-2", "كوكاكولا مثلجة", "https://images.unsplash.com/photo-1622483767028-3f66f32aef97?auto=format&fit=crop&w=200&q=80", 20, 2),
     ],
     subtotal: 260, deliveryFee: 0, discount: 0, total: 260,
-    paymentMethod: "cash", paymentStatus: "pending", status: "delivered",
+    paymentMethod: "cash", paymentStatus: "pending", status: "active",
     createdAt: "2026-11-18T10:30:00Z",
   },
   {
@@ -42,7 +42,7 @@ export const MOCK_ORDERS: AdminOrder[] = [
       item("drk-4", "موهيتو ليمون ونعناع", "https://images.unsplash.com/photo-1551024601-bec78aea704b?auto=format&fit=crop&w=200&q=80", 30, 2, "بدون ثلج"),
     ],
     subtotal: 224, deliveryFee: 0, discount: 0, total: 224,
-    paymentMethod: "instapay", paymentStatus: "pending", status: "pending",
+    paymentMethod: "instapay", paymentStatus: "pending", status: "active",
     paymentProofUrl: "https://images.unsplash.com/photo-1554224155-6726b3ff858f?auto=format&fit=crop&w=600&q=80",
     notes: "الرجاء الاتصال قبل التوصيل",
     createdAt: "2026-11-18T11:15:00Z",
@@ -56,7 +56,7 @@ export const MOCK_ORDERS: AdminOrder[] = [
       item("pas-1", "مكرونة ألفريدو", "https://images.unsplash.com/photo-1621996346565-e3d5d6281745?auto=format&fit=crop&w=200&q=80", 74, 1),
     ],
     subtotal: 199, deliveryFee: 0, discount: 0, total: 199,
-    paymentMethod: "cash", paymentStatus: "pending", status: "pending",
+    paymentMethod: "cash", paymentStatus: "pending", status: "active",
     createdAt: "2026-11-18T11:45:00Z",
   },
   {
@@ -68,7 +68,7 @@ export const MOCK_ORDERS: AdminOrder[] = [
       item("drk-1", "عصير مانجو طبيعي", "https://images.unsplash.com/photo-1546173159-315724a31696?auto=format&fit=crop&w=200&q=80", 29, 3),
     ],
     subtotal: 417, deliveryFee: 0, discount: 0, total: 417,
-    paymentMethod: "cash", paymentStatus: "pending", status: "pending",
+    paymentMethod: "cash", paymentStatus: "pending", status: "active",
     createdAt: "2026-11-18T12:00:00Z",
   },
   {
@@ -79,7 +79,7 @@ export const MOCK_ORDERS: AdminOrder[] = [
       item("piz-3", "بيتزا باربيكيو تشيكن", "https://images.unsplash.com/photo-1593560708920-61dd98c46a4e?auto=format&fit=crop&w=200&q=80", 115, 1),
     ],
     subtotal: 115, deliveryFee: 0, discount: 0, total: 115,
-    paymentMethod: "cash", paymentStatus: "pending", status: "pending",
+    paymentMethod: "cash", paymentStatus: "pending", status: "active",
     createdAt: "2026-11-18T12:20:00Z",
   },
   {
@@ -105,7 +105,7 @@ export const MOCK_ORDERS: AdminOrder[] = [
       item("drk-6", "آيس كوفي كراميل", "https://images.unsplash.com/photo-1517701550927-30cf4ba1dba5?auto=format&fit=crop&w=200&q=80", 38, 2),
     ],
     subtotal: 270, deliveryFee: 0, discount: 0, total: 270,
-    paymentMethod: "cash", paymentStatus: "pending", status: "delivered",
+    paymentMethod: "cash", paymentStatus: "pending", status: "active",
     createdAt: "2026-11-18T08:30:00Z",
   },
   {
@@ -117,7 +117,7 @@ export const MOCK_ORDERS: AdminOrder[] = [
       item("drk-3", "عصير برتقال فريش", "https://images.unsplash.com/photo-1613478223719-2ab802602423?auto=format&fit=crop&w=200&q=80", 25, 2),
     ],
     subtotal: 240, deliveryFee: 0, discount: 0, total: 240,
-    paymentMethod: "cash", paymentStatus: "pending", status: "pending",
+    paymentMethod: "cash", paymentStatus: "pending", status: "active",
     createdAt: "2026-11-18T12:35:00Z",
   },
 ];

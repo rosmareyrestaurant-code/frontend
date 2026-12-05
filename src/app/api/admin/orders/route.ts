@@ -9,8 +9,11 @@ import {
 } from "@/lib/api-response";
 import { requireStaff } from "@/lib/auth";
 import { toAdminOrder } from "@/lib/serialize";
-import { ORDER_STATUSES } from "@/lib/constants";
-
+import {
+  buildCairoCreatedAtFilter,
+  resolveOrderDateRange,
+} from "@/lib/cairo-date";
+import type { OrderStats } from "@/types/admin";
 
 export const instant = false;
 export async function GET(req: NextRequest) {
@@ -21,21 +24,32 @@ export async function GET(req: NextRequest) {
     const sp = req.nextUrl.searchParams;
     const q = sp.get("q")?.trim();
     const status = sp.get("status");
-    const dateFrom = sp.get("dateFrom");
-    const dateTo = sp.get("dateTo");
     const { page, limit, skip } = getPaginationParams(sp);
 
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const filter: Record<string, any> = {};
 
-    if (status && status !== "all" && ORDER_STATUSES.includes(status as never)) {
-      filter.orderStatus = status;
+    /*
+     * عرض الطلبات: الكل / الملغاة / غير الملغاة فقط.
+     * الطلبات القديمة قد لا تحتوي orderStatus أو تحتوي pending/delivered،
+     * وكلها تُعامل كغير ملغاة عبر $ne.
+     */
+    if (status === "cancelled") {
+      filter.orderStatus = "cancelled";
+    } else if (status === "non-cancelled") {
+      filter.orderStatus = { $ne: "cancelled" };
     }
-    if (dateFrom || dateTo) {
-      filter.createdAt = {};
-      if (dateFrom) filter.createdAt.$gte = new Date(dateFrom);
-      if (dateTo) filter.createdAt.$lte = new Date(dateTo + "T23:59:59Z");
-    }
+
+    // حدود اليوم بتوقيت القاهرة — مش UTC بتوقيت المتصفح/السيرفر
+    const dateRange = resolveOrderDateRange({
+      preset: sp.get("datePreset"),
+      date: sp.get("date"),
+      dateFrom: sp.get("dateFrom"),
+      dateTo: sp.get("dateTo"),
+    });
+    const createdAtFilter = buildCairoCreatedAtFilter(dateRange);
+    if (createdAtFilter) filter.createdAt = createdAtFilter;
+
     if (q) {
       filter.$or = [
         { orderNumber: { $regex: q, $options: "i" } },
@@ -46,14 +60,65 @@ export async function GET(req: NextRequest) {
       ];
     }
 
-    const [orders, total] = await Promise.all([
+    /*
+     * الإحصائيات تُحسب على البحث والتاريخ فقط (بدون فلتر العرض) حتى يظل
+     * ملخص الشيفت كاملاً: إجمالي/ملغي/غير ملغي — وقبل Pagination.
+     */
+    const statsFilter = { ...filter };
+    delete statsFilter.orderStatus;
+
+    const [orders, total, statsRows] = await Promise.all([
       OrderModel.find(filter).sort({ createdAt: -1 }).skip(skip).limit(limit).lean(),
       OrderModel.countDocuments(filter),
+      OrderModel.aggregate<{
+        _id: null;
+        totalOrders: number;
+        totalValue: number;
+        cancelledOrders: number;
+        cancelledValue: number;
+      }>([
+        { $match: statsFilter },
+        {
+          $group: {
+            _id: null,
+            totalOrders: { $sum: 1 },
+            totalValue: { $sum: { $ifNull: ["$total", 0] } },
+            cancelledOrders: {
+              $sum: { $cond: [{ $eq: ["$orderStatus", "cancelled"] }, 1, 0] },
+            },
+            cancelledValue: {
+              $sum: {
+                $cond: [
+                  { $eq: ["$orderStatus", "cancelled"] },
+                  { $ifNull: ["$total", 0] },
+                  0,
+                ],
+              },
+            },
+          },
+        },
+      ]),
     ]);
+
+    const row = statsRows[0];
+    const totalOrders = row?.totalOrders ?? 0;
+    const totalValue = row?.totalValue ?? 0;
+    const cancelledOrders = row?.cancelledOrders ?? 0;
+    const cancelledValue = row?.cancelledValue ?? 0;
+
+    const stats: OrderStats = {
+      totalOrders,
+      totalValue,
+      cancelledOrders,
+      cancelledValue,
+      nonCancelledOrders: totalOrders - cancelledOrders,
+      nonCancelledValue: totalValue - cancelledValue,
+    };
 
     return success({
       orders: orders.map((o) => toAdminOrder(o as Parameters<typeof toAdminOrder>[0])),
       pagination: { page, limit, total, pages: Math.ceil(total / limit) },
+      stats,
     });
   } catch (e) {
     if (e instanceof AppError)

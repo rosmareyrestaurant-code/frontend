@@ -38,7 +38,7 @@ export function AdminTopbar({ onMenuToggle }: AdminTopbarProps) {
   const title = PAGE_TITLES[pathname] ?? "لوحة التحكم";
   const isHome = pathname === "/dashboard";
 
-  const { notifications, unreadCount, pendingCount, soundEnabled, markAllRead, toggleSound } =
+  const { notifications, unreadCount, activeCount, soundEnabled, markAllRead, toggleSound } =
     useNewOrders();
   const [bellOpen, setBellOpen] = useState(false);
   const bellRef = useRef<HTMLDivElement>(null);
@@ -125,7 +125,7 @@ export function AdminTopbar({ onMenuToggle }: AdminTopbarProps) {
                 <div>
                   <p className="text-[12px] font-black text-[var(--color-text-primary)]">إشعارات الطلبات</p>
                   <p className="mt-0.5 text-[10px] font-semibold text-[var(--color-text-muted)]">
-                    {pendingCount > 0 ? `${pendingCount} طلب قيد الانتظار` : "لا يوجد طلبات قيد الانتظار"}
+                    {activeCount > 0 ? `${activeCount} طلب غير ملغي` : "لا يوجد طلبات غير ملغاة"}
                   </p>
                 </div>
                 <button

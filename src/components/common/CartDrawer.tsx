@@ -9,10 +9,16 @@ import {
 import { useShop } from "@/context/ShopContext";
 import { cartItemPreview } from "@/lib/cart-pricing";
 import { useDeliveryQuote } from "@/hooks/useDeliveryQuote";
+import {
+  readCheckoutDraft,
+  writeCheckoutDraft,
+  clearCheckoutDraft,
+} from "@/lib/clientStorage";
+import { createTempOrderRef } from "@/lib/whatsapp-share";
 import { useEffect, useRef, useState } from "react";
 import { CustomerInfo } from "@/types";
 import CheckoutForm from "./CheckoutForm";
-import OrderReviewStep from "./OrderReviewStep";
+import OrderReviewStep, { type PaymentSelectionState } from "./OrderReviewStep";
 
 /* ─── أنواع الخطوات ─── */
 type Step = "cart" | "checkout" | "review" | "success";
@@ -40,6 +46,14 @@ export default function CartDrawer() {
   const [dir, setDir]             = useState<Dir>("forward");
   const [animKey, setAnimKey]     = useState(0);   // يتغير عند كل انتقال لإعادة الأنيميشن
   const [customer, setCustomer]   = useState<CustomerInfo | null>(null);
+  const [payment, setPayment]     = useState<PaymentSelectionState>({
+    method: "cash",
+    proofUrl: "",
+    proofPublicId: "",
+  });
+  const [orderRef, setOrderRef]   = useState("");
+  const [resumeReview, setResumeReview] = useState(false);
+  const skipPersistRef = useRef(false);
   const [dragY, setDragY]         = useState(0);
   const [isDragging, setIsDragging] = useState(false);
   const touchStartY               = useRef<number | null>(null);
@@ -83,7 +97,20 @@ export default function CartDrawer() {
 
   if (isCartOpen !== wasOpen) {
     setWasOpen(isCartOpen);
-    if (isCartOpen) { setIsVisible(true); setStep("cart"); setAnimKey((k) => k + 1); }
+    if (isCartOpen) {
+      setIsVisible(true);
+      setStep("cart");
+      setAnimKey((k) => k + 1);
+      // استئناف آخر مسودة (بيانات العميل + صورة التحويل + مرجع الطلب)
+      const draft = readCheckoutDraft();
+      if (draft) {
+        if (draft.customer) setCustomer(draft.customer);
+        setPayment(draft.payment);
+        setOrderRef(draft.orderRef || createTempOrderRef());
+        setResumeReview(draft.resumeReview);
+        if (draft.resumeReview && draft.customer) setStep("review");
+      }
+    }
   }
 
   const isClosing = !isCartOpen && isVisible;
@@ -93,6 +120,12 @@ export default function CartDrawer() {
     const t = setTimeout(() => { setIsVisible(false); setStep("cart"); setCustomer(null); }, 320);
     return () => clearTimeout(t);
   }, [isClosing]);
+
+  /* ── حفظ المسودة تلقائيًا مع أي تغيير ── */
+  useEffect(() => {
+    if (!customer || skipPersistRef.current) return;
+    writeCheckoutDraft({ customer, payment, orderRef, resumeReview });
+  }, [customer, payment, orderRef, resumeReview]);
 
   if (!isVisible) return null;
 
@@ -332,7 +365,14 @@ export default function CartDrawer() {
 
                       <button
                         onClick={() => {
-                          if (window.confirm("هل تريد تفريغ السلة بالكامل؟")) clearCart();
+                          if (window.confirm("هل تريد تفريغ السلة بالكامل؟")) {
+                            skipPersistRef.current = true;
+                            clearCart();
+                            clearCheckoutDraft();
+                            setPayment({ method: "cash", proofUrl: "", proofPublicId: "" });
+                            setOrderRef("");
+                            setResumeReview(false);
+                          }
                         }}
                         className="w-full py-1.5 text-center text-xs text-[var(--color-text-muted)] hover:text-[var(--color-text-muted)] transition-colors">
                         تفريغ السلة بالكامل
@@ -348,7 +388,13 @@ export default function CartDrawer() {
               <CheckoutForm
                 initialValues={customer ?? undefined}
                 onBack={() => goTo("cart", "back")}
-                onNext={(info) => { setCustomer(info); goTo("review", "forward"); }}
+                onNext={(info) => {
+                  setCustomer(info);
+                  setOrderRef((prev) => prev || createTempOrderRef());
+                  setResumeReview(false);
+                  skipPersistRef.current = false;
+                  goTo("review", "forward");
+                }}
               />
             )}
 
@@ -356,12 +402,20 @@ export default function CartDrawer() {
             {step === "review" && customer && (
               <OrderReviewStep
                 customer={customer}
-                onEditInfo={() => goTo("checkout", "back")}
+                initialPayment={payment}
+                onPaymentChange={setPayment}
+                orderRef={orderRef}
+                onShareStarted={() => setResumeReview(true)}
+                onEditInfo={() => { setResumeReview(false); goTo("checkout", "back"); }}
                 onConfirmed={(result) => {
+                  skipPersistRef.current = true;
+                  clearCheckoutDraft();
+                  setPayment({ method: "cash", proofUrl: "", proofPublicId: "" });
+                  setResumeReview(false);
                   setIsCartOpen(false);
                   router.push(`/order-confirmation?id=${encodeURIComponent(result.accessToken)}`);
                 }}
-                onCancelAll={() => { goTo("cart", "back"); }}
+                onCancelAll={() => { setResumeReview(false); goTo("cart", "back"); }}
               />
             )}
 

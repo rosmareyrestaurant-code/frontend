@@ -137,7 +137,8 @@ export interface CartItem {
 }
 
 /* ─── حالات الطلب ───────────────────────────────────────────────── */
-export type OrderStatus = "pending" | "delivered" | "cancelled";
+/** الحالة الظاهرة للعميل: ملغي أو غير ملغي فقط — بدون حالات تشغيلية */
+export type OrderStatus = "active" | "cancelled";
 
 /** طرق الدفع المتاحة */
 export type PaymentMethod = "cash" | "vodafone_cash" | "instapay";
@@ -199,6 +200,6 @@ export interface Order {
   couponPercent?: number;
   couponDiscount?: number;
   total: number;
-  status: "pending" | "delivered" | "cancelled";
+  status: OrderStatus;
   createdAt: string;
 }

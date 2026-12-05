@@ -80,21 +80,13 @@ function PaymentStatusChip({ order }: { order: PublicOrder }) {
 }
 
 function OrderStatusChip({ order }: { order: PublicOrder }) {
-  if (order.orderStatus === "cancelled") {
-    return (
-      <span className="ui-chip-danger inline-flex items-center gap-1 whitespace-nowrap rounded-full border px-2.5 py-1 text-[10.5px] font-bold">
-        <XCircle className="h-3 w-3" /> ملغي
-      </span>
-    );
-  }
-  if (order.orderStatus === "delivered") {
-    return (
-      <span className="ui-chip-success inline-flex items-center gap-1 whitespace-nowrap rounded-full border px-2.5 py-1 text-[10.5px] font-bold">
-        <CheckCircle2 className="h-3 w-3" /> تم التسليم
-      </span>
-    );
-  }
-  return null;
+  // لا تُعرض أي حالة تشغيلية — فقط الطلب الملغي له شارة
+  if (order.orderStatus !== "cancelled") return null;
+  return (
+    <span className="ui-chip-danger inline-flex items-center gap-1 whitespace-nowrap rounded-full border px-2.5 py-1 text-[10.5px] font-bold">
+      <XCircle className="h-3 w-3" /> ملغي
+    </span>
+  );
 }
 
 function DetailRow({ label, value }: { label: string; value: string }) {

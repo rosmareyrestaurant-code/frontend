@@ -2,7 +2,7 @@
  * ثوابت مشتركة للـ Backend (أسماء الكوكيز، حالات الطلب، تصنيفات افتراضية، حدود الرفع...).
  * لا تحتوي على أي أسرار.
  */
-import type { OrderStatus } from "@/types/admin";
+import type { OrderDbStatus } from "@/types/admin";
 
 export const ADMIN_COOKIE_NAME = "rozmaly_admin";
 /** كوكيز الجلسة التجريبية (لما مفيش باكند/قاعدة بيانات موصولة) */
@@ -10,7 +10,11 @@ export const DEMO_ADMIN_COOKIE = "rosemary_demo_session";
 /** مدة الجلسة: 7 أيام بالثواني */
 export const SESSION_MAX_AGE = 60 * 60 * 24 * 7;
 
-export const ORDER_STATUSES: OrderStatus[] = [
+/**
+ * قيم حالة الطلب المحفوظة في قاعدة البيانات — للتوافق مع الطلبات القديمة فقط.
+ * الواجهة لا تعرض أياً منها؛ الحالة الظاهرة هي ملغي / غير ملغي.
+ */
+export const ORDER_DB_STATUSES: OrderDbStatus[] = [
   "pending",
   "delivered",
   "cancelled",
@@ -52,5 +56,6 @@ export const STORAGE_KEYS = {
   favorites: "rozmaly_favorites",
   coupon: "rozmaly_coupon",
   lastOrder: "rozmaly_last_order",
+  checkout: "rozmaly_checkout",
   version: 1,
 } as const;

@@ -23,7 +23,7 @@ import type {
   AdminOrder,
   AdminCustomer,
   StoreSettings,
-  OrderStatus,
+  OrderDbStatus,
   PaymentReviewDecision,
 } from "@/types/admin";
 import type { DeliveryZone } from "@/types/delivery";
@@ -168,9 +168,13 @@ interface OrderLean {
   paymentRejectionReason?: string;
   paymentRejectedAt?: Date | string;
   paymentRejectedBy?: string;
-  orderStatus: OrderStatus;
+  orderStatus?: OrderDbStatus;
   notes?: string;
   cashierNote?: string;
+  cancellationReason?: string;
+  cancelledAt?: Date | string | null;
+  cancelledBy?: string;
+  cancelledByName?: string;
   printState?: "pending" | "processing" | "printed" | "failed" | "unconfirmed";
   printAttempts?: number;
   printLastError?: string;
@@ -510,7 +514,11 @@ export function toAdminOrder(doc: OrderLean): AdminOrder {
     paymentRejectedAt: doc.paymentRejectedAt
       ? new Date(doc.paymentRejectedAt).toISOString()
       : undefined,
-    status: doc.orderStatus,
+    // القيم القديمة وأي طلب بلا حالة تُعامل كطلب عادي؛ الإلغاء وحده حالة ظاهرة.
+    status: doc.orderStatus === "cancelled" ? "cancelled" : "active",
+    cancellationReason: doc.cancellationReason || undefined,
+    cancelledAt: toIso(doc.cancelledAt),
+    cancelledByName: doc.cancelledByName || undefined,
     notes: doc.notes,
     cashierNote: doc.cashierNote || undefined,
     printState: doc.printState,
@@ -562,7 +570,7 @@ export function toPublicOrder(doc: OrderLean): PublicOrder {
     paymentProofUrl: doc.paymentProofUrl || undefined,
     paymentStatus: doc.paymentStatus || "pending",
     transactionReference: doc.transactionReference || undefined,
-    orderStatus: doc.orderStatus,
+    orderStatus: doc.orderStatus === "cancelled" ? "cancelled" : "active",
     createdAt: doc.createdAt,
   };
 }
