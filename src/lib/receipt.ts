@@ -82,9 +82,9 @@ function itemsTable(order: AdminOrder, withPrices: boolean): string {
     const map: Record<string, string> = {
       "كبير": "ك",
       "كبيرة": "ك",
-      "متوسط": "م",
-      "متوسطة": "م",
-      "وسط": "م",
+      "متوسط": "و",
+      "متوسطة": "و",
+      "وسط": "و",
       "صغير": "ص",
       "صغيرة": "ص",
     };
@@ -101,7 +101,7 @@ function itemsTable(order: AdminOrder, withPrices: boolean): string {
         extras.push(item.selectedAddons.map((a) => a.name).join(" + "));
       }
       const suffix = extras.length
-        ? `<div class="small">(${escapeHtml(extras.join(" - "))})</div>`
+        ? ` <span class="small">(${escapeHtml(extras.join(" - "))})</span>`
         : "";
       // ملحوظة الصنف تظهر في نسخة المطبخ فقط (withPrices=false) — الكاشير لا يحتاجها
       const noteRow = (!withPrices && item.notes)
