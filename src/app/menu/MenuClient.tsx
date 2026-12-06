@@ -101,7 +101,7 @@ export default function MenuClient({ products, categories = [] }: { products: Pr
           <div className="relative w-full md:max-w-md">
             <input type="text" value={search} onChange={e => setSearch(e.target.value)}
               placeholder="ابحث عن وجبة بالاسم أو المكونات..."
-              className="w-full rounded-xl bg-[var(--color-page-background)] py-2.5 pl-4 pr-10 text-xs sm:text-sm text-white placeholder-[var(--color-text-muted)] border border-[var(--color-border)] focus:border-[var(--color-primary)] focus:outline-none transition-all" />
+              className="w-full rounded-xl bg-[var(--color-surface)] py-2.5 pl-4 pr-10 text-xs sm:text-sm text-[var(--color-text-primary)] placeholder-[var(--color-text-muted)] border border-[var(--color-border)] focus:border-[var(--color-primary)] focus:outline-none transition-all" />
             <Search className="absolute right-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[var(--color-text-muted)] pointer-events-none" />
           </div>
           <div className="flex items-center gap-2.5 w-full md:w-auto justify-end">
@@ -109,7 +109,7 @@ export default function MenuClient({ products, categories = [] }: { products: Pr
               <SlidersHorizontal className="h-3.5 w-3.5 text-[var(--color-primary)]" /> ترتيب حسب:
             </span>
             <select value={sortBy} onChange={e => setSortBy(e.target.value as typeof sortBy)}
-              className="rounded-xl bg-[var(--color-page-background)] border border-[var(--color-border)] text-xs sm:text-sm text-[var(--color-text-primary)] py-2 px-3 focus:border-[var(--color-primary)] focus:outline-none">
+              className="rounded-xl bg-[var(--color-surface)] border border-[var(--color-border)] text-xs sm:text-sm text-[var(--color-text-primary)] py-2 px-3 focus:border-[var(--color-primary)] focus:outline-none">
               <option value="default">الافتراضي</option>
               <option value="price-asc">السعر: الأقل أولاً</option>
               <option value="price-desc">السعر: الأعلى أولاً</option>
