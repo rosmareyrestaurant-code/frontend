@@ -634,20 +634,20 @@ export default function OrdersPage() {
               <label className="flex items-center gap-2 text-[11px] font-bold text-[var(--color-text-muted)]">
                 من
                 <input
-                  type="date"
+                  type="datetime-local"
                   value={customFrom}
                   onChange={(e) => { setCustomFrom(e.target.value); setPage(1); }}
-                  aria-label="من تاريخ"
+                  aria-label="من تاريخ وساعة"
                   className="rounded-full border border-[var(--color-control-border)] bg-[var(--color-surface)] px-4 py-2.5 text-[13px] font-semibold text-[var(--color-text-primary)] focus:border-[var(--color-primary-border)] focus:outline-none focus:ring-2 focus:ring-[var(--color-primary-border)]/20"
                 />
               </label>
               <label className="flex items-center gap-2 text-[11px] font-bold text-[var(--color-text-muted)]">
                 إلى
                 <input
-                  type="date"
+                  type="datetime-local"
                   value={customTo}
                   onChange={(e) => { setCustomTo(e.target.value); setPage(1); }}
-                  aria-label="إلى تاريخ"
+                  aria-label="إلى تاريخ وساعة"
                   className="rounded-full border border-[var(--color-control-border)] bg-[var(--color-surface)] px-4 py-2.5 text-[13px] font-semibold text-[var(--color-text-primary)] focus:border-[var(--color-primary-border)] focus:outline-none focus:ring-2 focus:ring-[var(--color-primary-border)]/20"
                 />
               </label>

@@ -21,6 +21,7 @@ const cairoPartsFormatter = new Intl.DateTimeFormat("en-US", {
 });
 
 const DATE_KEY_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
+const DATETIME_LOCAL_RE = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/;
 
 export type OrderDatePreset =
   | "all"
@@ -136,11 +137,46 @@ export function cairoDayEndExclusiveUtc(dateKey: string): Date | undefined {
   return cairoDayStartUtc(addDaysToDateKey(dateKey, 1));
 }
 
+/**
+ * "اليوم" في سياق المطعم = من 10:00 صباحاً حتى 03:00 صباحاً اليوم التالي.
+ * هذا يغطي نوبة العمل الكاملة بدون قطع منتصف الليل.
+ */
+const SHIFT_START_HOUR = 10; // 10:00 صباحاً
+const SHIFT_END_HOUR   =  3; // 03:00 صباحاً اليوم التالي
+
+function shiftCairoDay(dateKey: string): CairoDateRange {
+  const parsed = parseCairoDateKey(dateKey);
+  if (!parsed) return {};
+  // بداية الشيفت: 10:00 صباحاً بتوقيت القاهرة
+  const from = cairoLocalToUtc(parsed.year, parsed.month, parsed.day, SHIFT_START_HOUR, 0, 0);
+  // نهاية الشيفت: 03:00 صباحاً اليوم التالي
+  const nextDay = parseCairoDateKey(addDaysToDateKey(dateKey, 1));
+  if (!nextDay) return { from };
+  const toExclusive = cairoLocalToUtc(nextDay.year, nextDay.month, nextDay.day, SHIFT_END_HOUR, 0, 0);
+  return { from, toExclusive };
+}
+
 function singleCairoDay(dateKey: string): CairoDateRange {
   const from = cairoDayStartUtc(dateKey);
   const toExclusive = cairoDayEndExclusiveUtc(dateKey);
   if (!from || !toExclusive) return {};
   return { from, toExclusive };
+}
+
+/** يحوّل قيمة datetime-local (YYYY-MM-DDTHH:mm) إلى UTC بتوقيت القاهرة */
+function parseDatetimeLocal(value: string | null | undefined): Date | undefined {
+  if (!value) return undefined;
+  const m = DATETIME_LOCAL_RE.exec(value.trim());
+  if (!m) {
+    // fallback: لو كان تاريخاً فقط YYYY-MM-DD نعامله كبداية اليوم
+    const parsed = parseCairoDateKey(value);
+    if (parsed) return cairoLocalToUtc(parsed.year, parsed.month, parsed.day, 0, 0, 0);
+    return undefined;
+  }
+  return cairoLocalToUtc(
+    Number(m[1]), Number(m[2]), Number(m[3]),
+    Number(m[4]), Number(m[5]), 0,
+  );
 }
 
 function rangeFromBoundaries(
@@ -149,12 +185,13 @@ function rangeFromBoundaries(
 ): CairoDateRange {
   const range: CairoDateRange = {};
   if (dateFrom) {
-    const from = cairoDayStartUtc(dateFrom);
+    const from = parseDatetimeLocal(dateFrom);
     if (from) range.from = from;
   }
   if (dateTo) {
-    const toExclusive = cairoDayEndExclusiveUtc(dateTo);
-    if (toExclusive) range.toExclusive = toExclusive;
+    // "إلى" شاملة — نضيف دقيقة واحدة حتى تشمل اللحظة المختارة
+    const to = parseDatetimeLocal(dateTo);
+    if (to) range.toExclusive = new Date(to.getTime() + 60_000);
   }
   return range;
 }
@@ -178,9 +215,9 @@ export function resolveOrderDateRange(params: {
 
   switch (preset) {
     case "today":
-      return singleCairoDay(today);
+      return shiftCairoDay(today);
     case "yesterday":
-      return singleCairoDay(addDaysToDateKey(today, -1));
+      return shiftCairoDay(addDaysToDateKey(today, -1));
     case "last7":
       return {
         from: cairoDayStartUtc(addDaysToDateKey(today, -6)),
