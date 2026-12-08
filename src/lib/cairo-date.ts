@@ -101,6 +101,27 @@ function toDateKey(year: number, month: number, day: number): string {
   return `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
 }
 
+/**
+ * يحدد مفتاح تاريخ الشيفت الحالي بتوقيت القاهرة.
+ * لو الساعة الحالية بين 00:00 و SHIFT_END_HOUR (03:00)،
+ * الشيفت الجاري بدأ أمس الساعة SHIFT_START_HOUR —
+ * فنرجع مفتاح أمس حتى يشمل الأوردرات اللي جاءت بعد منتصف الليل.
+ */
+function currentShiftDateKey(now: Date = new Date()): string {
+  const parts = cairoPartsFormatter.formatToParts(now);
+  const hour = readPart(parts, "hour");
+  const todayKey = toDateKey(
+    readPart(parts, "year"),
+    readPart(parts, "month"),
+    readPart(parts, "day"),
+  );
+  // لو الساعة بين 00:00 والـ SHIFT_END_HOUR، الشيفت الجاري بدأ أمس
+  if (hour < SHIFT_END_HOUR) {
+    return addDaysToDateKey(todayKey, -1);
+  }
+  return todayKey;
+}
+
 /** تاريخ اليوم الحالي في القاهرة بصيغة YYYY-MM-DD */
 export function cairoTodayKey(now: Date = new Date()): string {
   const parts = cairoPartsFormatter.formatToParts(now);
@@ -212,12 +233,13 @@ export function resolveOrderDateRange(params: {
   const rawPreset = (params.preset ?? "").trim().toLowerCase();
   const preset = (rawPreset || "all") as OrderDatePreset;
   const today = cairoTodayKey();
+  const shiftDay = currentShiftDateKey();
 
   switch (preset) {
     case "today":
-      return shiftCairoDay(today);
+      return shiftCairoDay(shiftDay);
     case "yesterday":
-      return shiftCairoDay(addDaysToDateKey(today, -1));
+      return shiftCairoDay(addDaysToDateKey(shiftDay, -1));
     case "last7":
       return {
         from: cairoDayStartUtc(addDaysToDateKey(today, -6)),
