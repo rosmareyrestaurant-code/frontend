@@ -30,13 +30,15 @@
 المسار الافتراضي على Windows بنسخة 64 بت:
 
 ```text
-"C:\Program Files\Google\Chrome\Application\chrome.exe" --kiosk-printing
+"C:\Program Files\Google\Chrome\Application\chrome.exe" --kiosk-printing --disable-background-timer-throttling --disable-backgrounding-occluded-windows --disable-renderer-backgrounding --disable-features=CalculateNativeWinOcclusion,IntensiveWakeUpThrottling
 ```
+
+> الخيارات الإضافية مهمة جداً: `--disable-background-timer-throttling` و`--disable-backgrounding-occluded-windows` و`--disable-renderer-backgrounding` بيمنعوا Chrome من تبطيء أو تجميد التبويب لما يكون خلف نظام الكاشير، وده اللي كان بيخلي الطلبات ما تتطبعش غير لما نرجع للمتصفح. و`CalculateNativeWinOcclusion` بيمنع Chrome من اعتبار النافذة "مخفية" لما تكون مغطاة بنافذة تانية. متشيلهمش.
 
 إذا كان Chrome مثبّتاً بنسخة 32 بت، استخدم:
 
 ```text
-"C:\Program Files (x86)\Google\Chrome\Application\chrome.exe" --kiosk-printing
+"C:\Program Files (x86)\Google\Chrome\Application\chrome.exe" --kiosk-printing --disable-background-timer-throttling --disable-backgrounding-occluded-windows --disable-renderer-backgrounding --disable-features=CalculateNativeWinOcclusion,IntensiveWakeUpThrottling
 ```
 
 إذا كان Chrome مثبّتاً في مسار مختلف:
@@ -61,7 +63,12 @@ https://DOMAIN/dashboard/orders
 
 3. سجّل الدخول بحساب موظف مصرّح له بالوصول إلى لوحة الطلبات.
 4. في أعلى صفحة الطلبات، فعّل زر **طباعة تلقائية مفعّلة**.
-5. اترك صفحة الطلبات مفتوحة أثناء العمل. الطباعة التلقائية تعمل عندما تكون الصفحة مفتوحة والتبويب ظاهراً.
+5. اترك صفحة الطلبات مفتوحة أثناء العمل. الطباعة التلقائية تفضل شغالة حتى لو التبويب في الخلفية، بشرط أن Chrome ما يكونش مجمّد التبويب (الخطوة 6).
+6. في Chrome افتح **الإعدادات → الأداء (Performance)**:
+   - أضف `https://DOMAIN` إلى **Always keep these sites active** (دايماً أبقِ هذه المواقع نشطة).
+   - اقفل **Energy Saver** (توفير الطاقة) وقت ما الجهاز موصول بالكهرباء.
+   ده بيمنع Chrome من تجميد التبويب ووقف الطباعة لما تكون نافذة نظام الكاشير في المقدمة.
+7. شغّل Chrome دايماً من الاختصار اللي فيه الخيارات الإضافية (الخطوة 4)، وما تفتحش نافذة Chrome تانية بنفس الحساب، لأن النسخة اللي بدون الخيارات هي اللي هتتجمّد.
 
 ## 6. اختبار الطباعة على جهاز الكاشير
 

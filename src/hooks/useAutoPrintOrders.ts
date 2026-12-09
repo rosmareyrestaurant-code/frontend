@@ -67,6 +67,11 @@ function isAdminPath(pathname: string | null): boolean {
  * - بيقف فوراً عند مغادرة الصفحة أو تسجيل الخروج أو قفل التoggle.
  */
 export function useAutoPrintOrders() {
+  /*
+   * لا نعتمد على visibilityState في الجدولة: التاب المخفي بيخنق المؤقت وبيتجمّد
+   * بعد شوية، لكن أول ما المتصفح يسمح بدورة بنطبع. الحل الجذري إن التاب ما
+   * يتجمّدش (Memory Saver exception) أو تشغيل وكيل طباعة محلي مستقل عن المتصفح.
+   */
   const pathname = usePathname();
   const { enabled } = useAutoPrintSetting();
 
@@ -79,8 +84,10 @@ export function useAutoPrintOrders() {
 
     const tick = async () => {
       if (cancelled || inFlight) return;
-      if (document.visibilityState !== "visible") return;
 
+      // لا نرجع بسبب visibilityState: لما الكاشير يقلب على نظام تاني بيخنق
+      // المتصفح المؤقت أو يجمّده، والرجوع للمتصفح كان هو اللي بيشغّل الطباعة.
+      // نسيب الدورة شغالة عشان تطبع حتى وهي في الخلفية (بحدود المتصفح).
       inFlight = true;
       try {
         const res = await fetch(`/api/admin/print-queue?limit=${BATCH_LIMIT}`, {
