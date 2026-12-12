@@ -54,11 +54,9 @@ export async function POST(req: NextRequest) {
           printLastAttemptAt: now,
           printLastError: "",
           printNextAttemptAt: null,
+          // إعادة الطباعة اليدوية تبدأ النسختين من صفر
+          ...(manual ? { printKitchenState: "pending", printCashierState: "pending" } : {}),
         },
-        /*
-         * المحاولة اليدوية مقصودة ومنفصلة: نستنفد رصيد المحاولات التلقائية
-         * حتى لو فشلت قبل print()، فلا تعيد الطلب إلى حلقة الطابور.
-         */
         $inc: { printAttempts: manual ? PRINT_MAX_AUTO_ATTEMPTS : 1 },
       },
       { returnDocument: "after" },
