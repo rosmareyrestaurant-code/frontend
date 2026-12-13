@@ -163,7 +163,7 @@ export function cairoDayEndExclusiveUtc(dateKey: string): Date | undefined {
  * هذا يغطي نوبة العمل الكاملة بدون قطع منتصف الليل.
  */
 const SHIFT_START_HOUR = 10; // 10:00 صباحاً
-const SHIFT_END_HOUR   =  3; // 03:00 صباحاً اليوم التالي
+const SHIFT_END_HOUR   =  4; // 04:00 صباحاً اليوم التالي
 
 function shiftCairoDay(dateKey: string): CairoDateRange {
   const parsed = parseCairoDateKey(dateKey);
