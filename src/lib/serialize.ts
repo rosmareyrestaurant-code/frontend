@@ -35,6 +35,7 @@ import {
 } from "@/lib/theme";
 import { workingHoursToSentence } from "@/lib/working-hours";
 import { DEFAULT_OFFERS_CONTENT } from "@/lib/offers-content";
+import { isOrderingClosedNow, ORDERING_CLOSED_MESSAGE } from "@/lib/cairo-date";
 
 /* ─── أشكال الـ lean docs (تطابق المخططات) ───────────────────────── */
 interface ProductLean {
@@ -679,7 +680,18 @@ export function toStoreSettings(doc: SettingsLean): StoreSettings {
 
 /** الإعدادات العامة للعميل (نفس الشكل تقريباً — لا أسرار) */
 export function toPublicSettings(doc: SettingsLean) {
-  return toStoreSettings(doc);
+  const settings = toStoreSettings(doc);
+  const orderingClosed = isOrderingClosedNow();
+  return {
+    ...settings,
+    // حالة الطلبات الفعلية الآن (إغلاق يدوي أو خارج مواعيد العمل)
+    orderingClosed: orderingClosed || !settings.isStoreOpen,
+    orderingClosedMessage: !settings.isStoreOpen
+      ? settings.closedMessage || "المتجر مغلق حالياً"
+      : orderingClosed
+        ? ORDERING_CLOSED_MESSAGE
+        : "",
+  };
 }
 
 /* ─── مناطق التوصيل ─────────────────────────────────────────────── */

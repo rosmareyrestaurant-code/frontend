@@ -56,7 +56,7 @@ export async function PATCH(req: NextRequest) {
       email: newEmail,
       role: admin.role ?? "admin",
     });
-    await setSessionCookie(token);
+    await setSessionCookie(token, "admin");
 
     return success({ email: newEmail }, "تم تحديث البريد الإلكتروني بنجاح");
   } catch (e) {

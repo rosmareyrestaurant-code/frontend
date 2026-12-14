@@ -48,20 +48,24 @@ export async function POST(req: NextRequest) {
     );
     if (!valid) return badRequest(genericError, "AUTH_FAILED");
 
+    const role =
+      (admin as { role?: string }).role === "cashier" ? "cashier" : "admin";
+
     const token = await signSession({
       adminId: String(admin._id),
       email: (admin as { email: string }).email,
-      role: (admin as { role: string }).role ?? "admin",
+      role,
     });
 
-    await setSessionCookie(token);
+    // كل دور له كوكي مستقل: دخول الكاشير لا يمسح جلسة الأدمن والعكس.
+    await setSessionCookie(token, role);
 
     return success(
       {
         adminId: String(admin._id),
         name: (admin as { name: string }).name,
         email: (admin as { email: string }).email,
-        role: (admin as { role: string }).role ?? "admin",
+        role,
       },
       "تم تسجيل الدخول بنجاح",
     );

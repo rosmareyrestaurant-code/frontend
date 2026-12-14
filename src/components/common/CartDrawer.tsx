@@ -53,6 +53,8 @@ export default function CartDrawer() {
   });
   const [orderRef, setOrderRef]   = useState("");
   const [resumeReview, setResumeReview] = useState(false);
+  const [orderingClosed, setOrderingClosed] = useState(false);
+  const [orderingClosedMessage, setOrderingClosedMessage] = useState("");
   const skipPersistRef = useRef(false);
   const [dragY, setDragY]         = useState(0);
   const [isDragging, setIsDragging] = useState(false);
@@ -112,6 +114,26 @@ export default function CartDrawer() {
       }
     }
   }
+
+  useEffect(() => {
+    if (!isCartOpen) return;
+    let cancelled = false;
+    fetch("/api/settings/public", { cache: "no-store" })
+      .then((r) => r.json())
+      .then((d) => {
+        if (cancelled || !d?.success) return;
+        setOrderingClosed(Boolean(d.data?.orderingClosed));
+        setOrderingClosedMessage(
+          typeof d.data?.orderingClosedMessage === "string"
+            ? d.data.orderingClosedMessage
+            : "",
+        );
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [isCartOpen, step]);
 
   const isClosing = !isCartOpen && isVisible;
 
@@ -352,10 +374,21 @@ export default function CartDrawer() {
                         </div>
                       </div>
 
-                      <button onClick={() => goTo("checkout", "forward")}
-                        className="w-full py-3.5 rounded-xl bg-gradient-to-r from-[var(--color-primary)] to-[var(--color-primary-hover)] font-bold text-sm text-white shadow-lg shadow-black/50 hover:scale-[1.02] active:scale-95 transition-all flex items-center justify-center gap-2">
-                        <span>إتمام الطلب</span>
-                        <ChevronLeft className="h-4 w-4" />
+                      {orderingClosed && (
+                        <div className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2.5 text-center text-xs font-bold text-amber-800">
+                          {orderingClosedMessage || "المطعم مغلق حالياً. نستقبل الطلبات من الساعة 11:00 صباحاً حتى 3:00 صباحاً."}
+                        </div>
+                      )}
+
+                      <button
+                        onClick={() => {
+                          if (orderingClosed) return;
+                          goTo("checkout", "forward");
+                        }}
+                        disabled={orderingClosed}
+                        className="w-full py-3.5 rounded-xl bg-gradient-to-r from-[var(--color-primary)] to-[var(--color-primary-hover)] font-bold text-sm text-white shadow-lg shadow-black/50 hover:scale-[1.02] active:scale-95 transition-all flex items-center justify-center gap-2 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:scale-100">
+                        <span>{orderingClosed ? "الطلبات متوقفة حالياً" : "إتمام الطلب"}</span>
+                        {!orderingClosed && <ChevronLeft className="h-4 w-4" />}
                       </button>
 
                       <p className="flex items-center justify-center gap-1.5 text-[11px] text-[var(--color-text-secondary)]">

@@ -5,6 +5,12 @@
 import type { OrderDbStatus } from "@/types/admin";
 
 export const ADMIN_COOKIE_NAME = "rozmaly_admin";
+/**
+ * كوكي جلسة الكاشير — منفصل عن جلسة الأدمن.
+ * الاسم مختلف عشان الحسابين يقدروا يشتغلوا مع بعض في نفس المتصفح،
+ * وتسجيل الخروج/انتهاء جلسة أحدهما ميمسحش جلسة الآخر.
+ */
+export const CASHIER_COOKIE_NAME = "rozmaly_cashier";
 /** كوكيز الجلسة التجريبية (لما مفيش باكند/قاعدة بيانات موصولة) */
 export const DEMO_ADMIN_COOKIE = "rosemary_demo_session";
 /** مدة الجلسة: 7 أيام بالثواني */

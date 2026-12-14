@@ -45,8 +45,9 @@ export default function AdminLoginPage() {
         setError(data?.error?.message ?? "تعذر تسجيل الدخول، تأكد من البريد وكلمة المرور");
         return;
       }
-      signInAdmin();
-      router.replace(data.data?.role === "cashier" ? "/dashboard/orders" : "/dashboard");
+      const role = data.data?.role === "cashier" ? "cashier" : "admin";
+      signInAdmin(role);
+      router.replace(role === "cashier" ? "/dashboard/orders" : "/dashboard");
     } catch {
       setError("تعذر الاتصال بالسيرفر، حاول مرة أخرى");
     } finally {
@@ -95,7 +96,7 @@ export default function AdminLoginPage() {
                 تسجيل الدخول
               </h1>
               <p className="mt-1.5 text-xs font-semibold text-[var(--color-text-secondary)] sm:text-sm">
-                مرحبًا بك في Rozmaly
+                مرحبًا بك في Rosemary
               </p>
               <span
                 className="mx-auto mt-3 block h-[3px] w-14 rounded-full bg-[var(--color-primary)]"

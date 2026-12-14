@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import { Bell, Menu, ReceiptText, UserRound, Volume2, VolumeX } from "lucide-react";
 import { useNewOrders } from "@/hooks/useNewOrders";
+import { getTabRole } from "@/hooks/useAdminAuth";
 import AdminProfileModal, { type AdminProfileData } from "./AdminProfileModal";
 
 const DEFAULT_AVATAR = "/images/admin/admin-avatar.png";
@@ -48,7 +49,10 @@ export function AdminTopbar({ onMenuToggle }: AdminTopbarProps) {
 
   useEffect(() => {
     let cancelled = false;
-    fetch("/api/admin/auth/me")
+    const tabRole = getTabRole();
+    const query =
+      tabRole === "admin" || tabRole === "cashier" ? `?role=${tabRole}` : "";
+    fetch(`/api/admin/auth/me${query}`, { cache: "no-store" })
       .then((res) => res.json())
       .then((data) => {
         if (cancelled || !data?.success) return;

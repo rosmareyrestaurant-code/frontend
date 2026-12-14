@@ -5,6 +5,7 @@ import { success, serverError } from "@/lib/api-response";
 import { toPublicSettings } from "@/lib/serialize";
 import { DEFAULT_THEME } from "@/lib/theme";
 import { DEFAULT_OFFERS_CONTENT } from "@/lib/offers-content";
+import { isOrderingClosedNow, ORDERING_CLOSED_MESSAGE } from "@/lib/cairo-date";
 
 
 export const instant = false;
@@ -14,6 +15,7 @@ export async function GET(_req: NextRequest) {
     const settings = await StoreSettingsModel.findOne().lean();
     if (!settings) {
       // إعدادات افتراضية لو ما اتعملش seed بعد
+      const orderingClosed = isOrderingClosedNow();
       return success({
         storeName: "Rosemary",
         storeDescription: "",
@@ -32,6 +34,8 @@ export async function GET(_req: NextRequest) {
         estimatedDeliveryTime: "30-45",
         isStoreOpen: true,
         closedMessage: "",
+        orderingClosed,
+        orderingClosedMessage: orderingClosed ? ORDERING_CLOSED_MESSAGE : "",
         vodafoneCashNumber: "",
         instapayAccount: "",
         latitude: 0,

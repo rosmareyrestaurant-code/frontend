@@ -165,6 +165,21 @@ export function cairoDayEndExclusiveUtc(dateKey: string): Date | undefined {
 const SHIFT_START_HOUR = 10; // 10:00 صباحاً
 const SHIFT_END_HOUR   =  4; // 04:00 صباحاً اليوم التالي
 
+/**
+ * نافذة إغلاق استقبال الطلبات (بتوقيت القاهرة).
+ * المطعم مغلق من 03:00 ص حتى 11:00 ص — العملاء يقدروا يتصفحوا بس ما يطلبوش.
+ */
+export const ORDERING_CLOSED_FROM_HOUR = 3;
+export const ORDERING_CLOSED_UNTIL_HOUR = 11;
+export const ORDERING_CLOSED_MESSAGE =
+  "المطعم مغلق حالياً. نستقبل الطلبات من الساعة 11:00 صباحاً حتى 3:00 صباحاً.";
+
+export function isOrderingClosedNow(now: Date = new Date()): boolean {
+  const parts = cairoPartsFormatter.formatToParts(now);
+  const hour = readPart(parts, "hour");
+  return hour >= ORDERING_CLOSED_FROM_HOUR && hour < ORDERING_CLOSED_UNTIL_HOUR;
+}
+
 function shiftCairoDay(dateKey: string): CairoDateRange {
   const parsed = parseCairoDateKey(dateKey);
   if (!parsed) return {};

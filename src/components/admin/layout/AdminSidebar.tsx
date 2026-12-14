@@ -8,7 +8,7 @@ import {
   Megaphone, Flame, Users, Settings, LogOut, X, ExternalLink, MapPin,
   UserCog, Palette, TicketPercent, Star,
 } from "lucide-react";
-import { beginAdminLogout } from "@/hooks/useAdminAuth";
+import { beginAdminLogout, getTabRole } from "@/hooks/useAdminAuth";
 import Logo from "@/components/common/Logo";
 
 const NAV_ITEMS = [
@@ -39,7 +39,10 @@ export function AdminSidebar({ isOpen, onClose }: AdminSidebarProps) {
 
   useEffect(() => {
     let cancelled = false;
-    fetch("/api/admin/auth/me")
+    const tabRole = getTabRole();
+    const query =
+      tabRole === "admin" || tabRole === "cashier" ? `?role=${tabRole}` : "";
+    fetch(`/api/admin/auth/me${query}`, { cache: "no-store" })
       .then((r) => r.json())
       .then((d) => {
         if (!cancelled && d?.success) setRole(d.data.role ?? "admin");
@@ -58,10 +61,21 @@ export function AdminSidebar({ isOpen, onClose }: AdminSidebarProps) {
         : NAV_ITEMS;
 
   async function handleLogout() {
+    const storedRole = getTabRole();
+    // نمسح جلسة الدور بتاع التاب الحالي فقط — الدور الآخر يفضل مسجّل
+    const effectiveRole =
+      role === "admin" || role === "cashier"
+        ? role
+        : storedRole === "admin" || storedRole === "cashier"
+          ? storedRole
+          : undefined;
     try {
-      await fetch("/api/admin/auth/logout", { method: "POST" });
+      await fetch(
+        `/api/admin/auth/logout${effectiveRole ? `?role=${effectiveRole}` : ""}`,
+        { method: "POST" },
+      );
     } catch { /* ignore */ }
-    beginAdminLogout();
+    beginAdminLogout(effectiveRole);
     router.push("/login");
     router.refresh();
   }

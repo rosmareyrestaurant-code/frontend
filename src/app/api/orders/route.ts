@@ -20,6 +20,7 @@ import {
   PricingCoupon,
 } from "@/lib/pricing";
 import { rateLimitOrThrow, clientIp } from "@/lib/rate-limit";
+import { isOrderingClosedNow, ORDERING_CLOSED_MESSAGE } from "@/lib/cairo-date";
 
 
 export const instant = false;
@@ -157,6 +158,11 @@ export async function POST(req: NextRequest) {
     }
 
     const { order: savedOrder, isNew } = await withDbRetry(async () => {
+      // التحقق من ساعات العمل قبل أي كتابة — السماح فقط خارج نافذة الإغلاق
+      if (isOrderingClosedNow()) {
+        throw new AppError("STORE_CLOSED", ORDERING_CLOSED_MESSAGE, 400);
+      }
+
       await connectToDatabase();
 
       // نفس المحاولة اترسلت قبل كده ونجحت → نرجّع الطلب الموجود بدل ما نكرره
