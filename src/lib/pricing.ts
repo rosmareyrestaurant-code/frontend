@@ -3,6 +3,7 @@
  * لا يُعتمد أبداً على الأسعار القادمة من المتصفح.
  */
 import { AppError } from "./api-response";
+import { getCairoDayKey } from "@/lib/cairo-date";
 import { isFreeDelivery } from "@/lib/free-delivery";
 import type { DeliveryDayKey, DeliveryZone } from "@/types/delivery";
 
@@ -182,6 +183,7 @@ export function computeOrderPricing(
       zones,
       customer,
       globalDays: settings.freeDeliveryDays,
+      day: getCairoDayKey(),
     })
   ) {
     deliveryFee = 0;

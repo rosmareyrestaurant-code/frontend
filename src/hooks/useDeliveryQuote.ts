@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { useDelivery } from "@/context/DeliveryContext";
+import { getCairoDayKey } from "@/lib/cairo-date";
 import {
   deliveryFeeLabel,
   isFreeDelivery,
@@ -29,9 +30,12 @@ export function useDeliveryQuote() {
     fee: 0,
     globalDays: [],
   });
+  // اليوم يُقرأ بعد الـ mount فقط — لا new Date() أثناء prerender للـ Client Component
+  const [day, setDay] = useState<DeliveryDayKey | null>(null);
 
   useEffect(() => {
     let cancelled = false;
+    setDay(getCairoDayKey());
     fetch("/api/settings/public", { cache: "no-store" })
       .then((r) => r.json())
       .then((d) => {
@@ -54,26 +58,37 @@ export function useDeliveryQuote() {
     };
   }, []);
 
-  const quote = resolveFreeDelivery({
-    zones: activeZones,
-    customer: selectedAreaId ? { areaId: selectedAreaId } : null,
-    globalDays: settings.globalDays,
-  });
+  const quote = day
+    ? resolveFreeDelivery({
+        zones: activeZones,
+        customer: selectedAreaId ? { areaId: selectedAreaId } : null,
+        globalDays: settings.globalDays,
+        day,
+      })
+    : {
+        isFree: false,
+        reason: null,
+        day: null,
+        zone: null,
+      };
 
   const isFreeForCustomer = useCallback(
     (customer?: FreeDeliveryCustomer | null) =>
-      isFreeDelivery({
-        zones: activeZones,
-        customer,
-        globalDays: settings.globalDays,
-      }),
-    [activeZones, settings.globalDays],
+      day
+        ? isFreeDelivery({
+            zones: activeZones,
+            customer,
+            globalDays: settings.globalDays,
+            day,
+          })
+        : false,
+    [activeZones, settings.globalDays, day],
   );
 
   return {
     isFree: quote.isFree,
     reason: quote.reason,
-    day: quote.day,
+    day: quote.day ?? "saturday",
     zone: quote.zone,
     amount: quote.isFree ? 0 : settings.fee,
     label: deliveryFeeLabel(quote.isFree, settings.fee),

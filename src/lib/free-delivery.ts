@@ -9,7 +9,6 @@
  * أي حالة أخرى معناها «يحدد لاحقاً» أو رسوم التوصيل المعلنة، وليست مجانية.
  */
 import { normalizeArabic } from "./arabic";
-import { getCairoDayKey } from "./cairo-date";
 import type { DeliveryDayKey, DeliveryZone } from "../types/delivery";
 
 export interface FreeDeliveryCustomer {
@@ -21,7 +20,8 @@ export interface FreeDeliveryInput {
   zones: readonly DeliveryZone[];
   customer?: FreeDeliveryCustomer | null;
   globalDays?: readonly DeliveryDayKey[] | null;
-  now?: Date;
+  /** يوم القاهرة الحالي — يُمرَّر صراحةً من السيرفر أو من useEffect في العميل */
+  day: DeliveryDayKey;
 }
 
 export type FreeDeliveryReason =
@@ -66,10 +66,8 @@ export function resolveFreeDelivery({
   zones,
   customer,
   globalDays,
-  now = new Date(),
+  day,
 }: FreeDeliveryInput): FreeDeliveryResult {
-  const day = getCairoDayKey(now);
-
   if (globalDays?.includes(day)) {
     return { isFree: true, reason: "global-day", day, zone: null };
   }
