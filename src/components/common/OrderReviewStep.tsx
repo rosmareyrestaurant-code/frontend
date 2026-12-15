@@ -8,8 +8,8 @@ import {
 } from "lucide-react";
 import { useShop } from "@/context/ShopContext";
 import { cartItemPreview } from "@/lib/cart-pricing";
-import { useDelivery } from "@/context/DeliveryContext";
 import { useDeliveryQuote } from "@/hooks/useDeliveryQuote";
+import { deliveryFeeLabel } from "@/lib/free-delivery";
 import { useStoreToast } from "@/components/common/StoreToast";
 import { CustomerInfo, Order, PaymentMethod } from "@/types";
 import { SITE_CONTACT } from "@/data/siteConfig";
@@ -46,18 +46,13 @@ export default function OrderReviewStep({
   onEditInfo, onConfirmed, onCancelAll,
 }: OrderReviewStepProps) {
   const { cart, subtotal, couponDiscount, placeOrderAsync } = useShop();
-  const { activeZones } = useDelivery();
-  const { fee: storeDeliveryFee } = useDeliveryQuote();
+  const { fee: storeDeliveryFee, isFreeForCustomer } = useDeliveryQuote();
   const { showMessage } = useStoreToast();
 
-  // التوضيح بيتبني على المكان اللي العميل أدخله نفسه، مش على الاختيار الحالي في السياق.
-  const isFreeArea = customer.areaId
-    ? activeZones.some((z) => z.id === customer.areaId)
-    : !!customer.areaName && activeZones.some((z) => z.name === customer.areaName);
-  const deliveryAmount = isFreeArea ? 0 : storeDeliveryFee;
-  const deliveryLabel = isFreeArea
-    ? "توصيل مجاني"
-    : storeDeliveryFee > 0 ? `${storeDeliveryFee} ج.م` : "يحدد لاحقاً";
+  // التوضيح بيتبني على المكان اللي العميل أدخله نفسه، بنفس قاعدة السيرفر.
+  const isFreeDelivery = isFreeForCustomer(customer);
+  const deliveryAmount = isFreeDelivery ? 0 : storeDeliveryFee;
+  const deliveryLabel = deliveryFeeLabel(isFreeDelivery, storeDeliveryFee);
 
   const [confirming, setConfirming]           = useState(false);
   const [showCancelConfirm, setShowCancelConfirm] = useState(false);
@@ -201,7 +196,7 @@ export default function OrderReviewStep({
           )}
           <div className="flex justify-between text-xs text-[var(--color-text-muted)]">
             <span>التوصيل</span>
-            <span className={`font-bold ${isFreeArea ? "text-[var(--color-success)]" : "text-white"}`}>{deliveryLabel}</span>
+            <span className={`font-bold ${isFreeDelivery ? "text-[var(--color-success)]" : "text-white"}`}>{deliveryLabel}</span>
           </div>
           <div className="flex justify-between text-sm font-black text-white pt-2 border-t border-[var(--color-border)]">
             <span>الإجمالي النهائي</span>
@@ -225,10 +220,10 @@ export default function OrderReviewStep({
             {customer.areaName && (
               <InfoRow icon={Truck} label="مكان التوصيل" value={customer.areaName} />
             )}
-            {isFreeArea && (
+            {isFreeDelivery && (
               <p className="flex items-start gap-2 rounded-lg border border-emerald-500/25 bg-emerald-500/10 px-3 py-2.5 text-[11px] font-bold leading-relaxed text-emerald-400">
                 <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-                مكانك ضمن مناطق التوصيل المجاني.
+                التوصيل مجاني لك حسب إعدادات المتجر.
               </p>
             )}
             {customer.notes && (

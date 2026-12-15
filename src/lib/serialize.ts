@@ -26,7 +26,11 @@ import type {
   OrderDbStatus,
   PaymentReviewDecision,
 } from "@/types/admin";
-import type { DeliveryZone } from "@/types/delivery";
+import {
+  DELIVERY_DAYS,
+  type DeliveryDayKey,
+  type DeliveryZone,
+} from "@/types/delivery";
 import type { PublicOrder, OrderItemSnapshot, CustomerInfo } from "@/types";
 import {
   DEFAULT_THEME,
@@ -217,6 +221,7 @@ interface SettingsLean {
   } | null;
   currency: string;
   deliveryFee: number;
+  freeDeliveryDays?: string[];
   minimumOrder: number;
   estimatedDeliveryTime: string;
   isStoreOpen: boolean;
@@ -605,6 +610,13 @@ const themeHex = (value: string | undefined, fallback: string) =>
 const themeHexOrAuto = (value: string | undefined) =>
   value && isHexColor(value) ? value : "";
 
+const normalizeFreeDeliveryDays = (days: unknown): DeliveryDayKey[] => {
+  if (!Array.isArray(days)) return [];
+  return days.filter((day): day is DeliveryDayKey =>
+    DELIVERY_DAYS.some((d) => d.key === day),
+  );
+};
+
 export function toStoreSettings(doc: SettingsLean): StoreSettings {
   return {
     storeName: doc.storeName,
@@ -647,6 +659,7 @@ export function toStoreSettings(doc: SettingsLean): StoreSettings {
     },
     currency: doc.currency,
     deliveryFee: doc.deliveryFee,
+    freeDeliveryDays: normalizeFreeDeliveryDays(doc.freeDeliveryDays),
     minimumOrder: doc.minimumOrder,
     estimatedDeliveryTime: doc.estimatedDeliveryTime,
     isStoreOpen: doc.isStoreOpen,

@@ -53,7 +53,6 @@ export default function DeliveryZonesPage() {
 
   const save = async () => {
     if (!form.name.trim()) { showToast("الاسم مطلوب", "error"); return; }
-    if (!form.days.length) { showToast("اختر يوم واحد على الأقل", "error"); return; }
     setSaving(true);
     try {
       const payload = { name: form.name.trim(), days: form.days, isActive: form.isActive, note: form.note.trim() || undefined };
@@ -177,7 +176,8 @@ export default function DeliveryZonesPage() {
               className="w-full rounded-xl border border-[var(--color-border)] bg-[var(--color-page-background)] px-3 py-2.5 text-sm text-white focus:border-[var(--color-primary)] focus:outline-none" />
           </div>
           <div className="space-y-2">
-            <label className="flex items-center gap-1.5 text-xs font-bold text-[var(--color-text-muted)]"><CalendarDays className="h-3.5 w-3.5 text-[var(--color-primary)]" /> أيام التوصيل المجاني *</label>
+            <label className="flex items-center gap-1.5 text-xs font-bold text-[var(--color-text-muted)]"><CalendarDays className="h-3.5 w-3.5 text-[var(--color-primary)]" /> أيام التوصيل المجاني لهذه المنطقة</label>
+            <p className="text-[10.5px] leading-relaxed text-[var(--color-text-muted)]">سيب كل الأيام غير محددة لو المنطقة مجانية كل يوم.</p>
             <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
               {DELIVERY_DAYS.map(day => {
                 const active = form.days.includes(day.key);

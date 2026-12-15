@@ -2,6 +2,7 @@
  * أنواع TypeScript الخاصة بلوحة تحكم الإدارة
  * مستقلة عن أنواع واجهة العملاء
  */
+import type { DeliveryDayKey } from "./delivery";
 
 // ─── حالات الطلب ───────────────────────────────────────────────────
 /**
@@ -335,6 +336,8 @@ export interface StoreSettings {
   };
   currency: string;
   deliveryFee?: number;
+  /** أيام توصيل مجاني لكل العملاء — فاضية يعني مفيش يوم مجاني عام */
+  freeDeliveryDays?: DeliveryDayKey[];
   minimumOrder?: number;
   estimatedDeliveryTime?: string;
   isStoreOpen?: boolean;

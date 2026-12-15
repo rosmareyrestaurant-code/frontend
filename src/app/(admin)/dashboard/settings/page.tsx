@@ -5,6 +5,7 @@ import {
   Store, Clock, Share2, Settings, Save, ShieldCheck, KeyRound, Mail,
   Eye, EyeOff, HelpCircle, AlertCircle, Truck, CreditCard, Power, ChevronDown,
   Megaphone, Info, Plus, Trash2, ImageIcon, Leaf, ChefHat, Bike, Star, Heart, Award, Flame, UtensilsCrossed,
+  CalendarDays,
 } from "lucide-react";
 import ImageUpload from "@/components/admin/shared/ImageUpload";
 import WorkingHoursText from "@/components/common/WorkingHoursText";
@@ -12,6 +13,7 @@ import { useToast } from "@/components/admin/shared/Toast";
 import RecoveryPinModal from "@/components/admin/settings/RecoveryPinModal";
 import { TICKER_ICON_OPTIONS, findTickerIcon, resolveTickerIcon } from "@/lib/ticker";
 import type { StoreSettings } from "@/types/admin";
+import { DELIVERY_DAYS, type DeliveryDayKey } from "@/types/delivery";
 
 // Mock data — مفعّلة مؤقتاً للتيست (رجّع تعليقها وشغّل الـ API بعد الانتهاء)
 import { DEFAULT_STORE_SETTINGS } from "@/data/admin/settings";
@@ -33,7 +35,7 @@ const TABS: { id: Tab; label: string; icon: React.ElementType }[] = [
 const DEFAULTS: StoreSettings = {
   storeName: "Rosemary", storeDescription: "", phone: "", email: "", address: "",
   logoUrl: "/images/logo-rosemary-green.png", tickerMessage: "", tickerIcon: "truck",
-  currency: "EGP", deliveryFee: 0, minimumOrder: 0,
+  currency: "EGP", deliveryFee: 0, freeDeliveryDays: [], minimumOrder: 0,
   estimatedDeliveryTime: "30-45", isStoreOpen: true, closedMessage: "",
   vodafoneCashNumber: "", instapayAccount: "",
   latitude: 0, longitude: 0, googleMapsUrl: "",
@@ -218,6 +220,13 @@ export default function SettingsPage() {
 
   const update = <K extends keyof StoreSettings>(key: K, value: StoreSettings[K]) =>
     setSettings(prev => ({ ...prev, [key]: value }));
+  const toggleFreeDeliveryDay = (day: DeliveryDayKey) => {
+    const current = settings.freeDeliveryDays ?? [];
+    update(
+      "freeDeliveryDays",
+      current.includes(day) ? current.filter(d => d !== day) : [...current, day],
+    );
+  };
   const updateSocial = (key: keyof StoreSettings["socialLinks"], value: string) =>
     setSettings(prev => ({ ...prev, socialLinks: { ...prev.socialLinks, [key]: value } }));
 
@@ -476,6 +485,34 @@ export default function SettingsPage() {
                     <InputField label="رسوم التوصيل (ج.م)" value={settings.deliveryFee ?? 0} onChange={v => update("deliveryFee", Number(v))} type="number" />
                     <InputField label="الحد الأدنى للطلب (ج.م)" value={settings.minimumOrder ?? 0} onChange={v => update("minimumOrder", Number(v))} type="number" />
                     <InputField label="وقت التوصيل التقديري (دقائق)" value={settings.estimatedDeliveryTime ?? ""} onChange={v => update("estimatedDeliveryTime", v)} placeholder="30-45" />
+                  </div>
+                  <div className="mt-4 space-y-2">
+                    <p className="flex items-center gap-1.5 text-[11.5px] font-bold text-[var(--color-text-muted)]">
+                      <CalendarDays className="h-3.5 w-3.5 text-[var(--color-primary)]" />
+                      أيام توصيل مجاني لكل العملاء (اختياري)
+                    </p>
+                    <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
+                      {DELIVERY_DAYS.map(day => {
+                        const active = (settings.freeDeliveryDays ?? []).includes(day.key);
+                        return (
+                          <button
+                            key={day.key}
+                            type="button"
+                            onClick={() => toggleFreeDeliveryDay(day.key)}
+                            className={`rounded-lg border px-2 py-2 text-xs font-bold transition-colors ${
+                              active
+                                ? "border-[var(--color-primary)] bg-[var(--color-primary-soft)] text-[var(--color-primary)]"
+                                : "border-[var(--color-border)] bg-[var(--color-page-background)] text-[var(--color-text-muted)] hover:border-[var(--color-primary-border)] hover:text-white"
+                            }`}
+                          >
+                            {day.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                    <p className="text-[10.5px] leading-relaxed text-[var(--color-text-muted)]">
+                      لو مفيش يوم محدد، التوصيل هيظهر «يحدد لاحقاً» غير لو منطقة بخصوصها مجانية من صفحة «مناطق التوصيل».
+                    </p>
                   </div>
                 </div>
 

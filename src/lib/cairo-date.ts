@@ -7,6 +7,8 @@
  *   $gte from && $lt toExclusive
  */
 
+import type { DeliveryDayKey } from "../types/delivery";
+
 const CAIRO_TIME_ZONE = "Africa/Cairo";
 
 const cairoPartsFormatter = new Intl.DateTimeFormat("en-US", {
@@ -19,6 +21,29 @@ const cairoPartsFormatter = new Intl.DateTimeFormat("en-US", {
   minute: "2-digit",
   second: "2-digit",
 });
+
+const cairoWeekdayFormatter = new Intl.DateTimeFormat("en-US", {
+  timeZone: CAIRO_TIME_ZONE,
+  weekday: "short",
+});
+
+const WEEKDAY_TO_DELIVERY_DAY: Record<string, DeliveryDayKey> = {
+  Sat: "saturday",
+  Sun: "sunday",
+  Mon: "monday",
+  Tue: "tuesday",
+  Wed: "wednesday",
+  Thu: "thursday",
+  Fri: "friday",
+};
+
+/** يوم العميل الحالي بتوقيت القاهرة — لا يعتمد على توقيت المتصفح أو السيرفر */
+export function getCairoDayKey(now: Date = new Date()): DeliveryDayKey {
+  const weekday = cairoWeekdayFormatter
+    .formatToParts(now)
+    .find((part) => part.type === "weekday")?.value;
+  return (weekday && WEEKDAY_TO_DELIVERY_DAY[weekday]) || "saturday";
+}
 
 const DATE_KEY_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
 const DATETIME_LOCAL_RE = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/;

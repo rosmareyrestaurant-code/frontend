@@ -21,6 +21,7 @@ import {
 } from "@/lib/pricing";
 import { rateLimitOrThrow, clientIp } from "@/lib/rate-limit";
 import { isOrderingClosedNow, ORDERING_CLOSED_MESSAGE } from "@/lib/cairo-date";
+import type { DeliveryDayKey } from "@/types/delivery";
 
 
 export const instant = false;
@@ -173,11 +174,17 @@ export async function POST(req: NextRequest) {
         }
       }
 
-      // جلب إعدادات المتجر (رسوم التوصيل والحد الأدنى)
+      // جلب إعدادات المتجر (رسوم التوصيل والحد الأدنى وأيام التوصيل المجاني العامة)
       const settingsDoc = await StoreSettingsModel.findOne().lean();
+      const storedSettings = settingsDoc as {
+        deliveryFee?: number;
+        minimumOrder?: number;
+        freeDeliveryDays?: DeliveryDayKey[];
+      } | null;
       const settings = {
-        deliveryFee: (settingsDoc as { deliveryFee?: number } | null)?.deliveryFee ?? 0,
-        minimumOrder: (settingsDoc as { minimumOrder?: number } | null)?.minimumOrder ?? 0,
+        deliveryFee: storedSettings?.deliveryFee ?? 0,
+        minimumOrder: storedSettings?.minimumOrder ?? 0,
+        freeDeliveryDays: storedSettings?.freeDeliveryDays ?? [],
       };
 
       if (settingsDoc && !(settingsDoc as { isStoreOpen?: boolean }).isStoreOpen) {

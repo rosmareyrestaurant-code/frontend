@@ -64,7 +64,7 @@ export function DeliveryProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     // أولاً: حاول جلب المناطق من الـ API
-    fetch("/api/delivery-zones")
+    fetch("/api/delivery-zones", { cache: "no-store" })
       .then((r) => r.json())
       .then((d) => {
         if (d.success && Array.isArray(d.data) && d.data.length > 0) {

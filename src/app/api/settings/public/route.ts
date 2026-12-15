@@ -1,4 +1,4 @@
-import { NextRequest } from "next/server";
+import { connection, NextRequest } from "next/server";
 import { connectToDatabase } from "@/lib/mongodb";
 import { StoreSettingsModel } from "@/models/StoreSettings";
 import { success, serverError } from "@/lib/api-response";
@@ -11,6 +11,8 @@ import { isOrderingClosedNow, ORDERING_CLOSED_MESSAGE } from "@/lib/cairo-date";
 export const instant = false;
 export async function GET(_req: NextRequest) {
   try {
+    // الرسوم وأيام التوصيل المجاني بتتغيّر من الداشبورد — لا بد من قراءتها وقت الطلب
+    await connection();
     await connectToDatabase();
     const settings = await StoreSettingsModel.findOne().lean();
     if (!settings) {
@@ -30,6 +32,7 @@ export async function GET(_req: NextRequest) {
         theme: { ...DEFAULT_THEME },
         currency: "EGP",
         deliveryFee: 0,
+        freeDeliveryDays: [],
         minimumOrder: 0,
         estimatedDeliveryTime: "30-45",
         isStoreOpen: true,

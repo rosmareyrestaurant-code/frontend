@@ -3,8 +3,8 @@
  * لا يُعتمد أبداً على الأسعار القادمة من المتصفح.
  */
 import { AppError } from "./api-response";
-import { getTodayKey } from "@/types/delivery";
-import type { DeliveryZone } from "@/types/delivery";
+import { isFreeDelivery } from "@/lib/free-delivery";
+import type { DeliveryDayKey, DeliveryZone } from "@/types/delivery";
 
 export interface PricedItem {
   productId: string;
@@ -43,6 +43,8 @@ export interface PricingProduct {
 export interface PricingSettings {
   deliveryFee: number;
   minimumOrder: number;
+  /** أيام مجانية لكل العملاء — من إعدادات المتجر */
+  freeDeliveryDays?: readonly DeliveryDayKey[];
 }
 
 export interface PricingCoupon {
@@ -173,17 +175,17 @@ export function computeOrderPricing(
     );
   }
 
-  // رسوم التوصيل — مجانية لو المكان ضمن منطقة نشطة لليوم الحالي
+  // رسوم التوصيل — نفس القاعدة المعروضة للعميل (يوم عام / منطقة / يوم+منطقة)
   let deliveryFee = settings.deliveryFee;
-  const today = getTodayKey();
-  const freeArea = zones.some(
-    (z) =>
-      z.isActive &&
-      z.days.includes(today) &&
-      ((customer.areaId && z.id === customer.areaId) ||
-        (customer.areaName && z.name === customer.areaName)),
-  );
-  if (freeArea) deliveryFee = 0;
+  if (
+    isFreeDelivery({
+      zones,
+      customer,
+      globalDays: settings.freeDeliveryDays,
+    })
+  ) {
+    deliveryFee = 0;
+  }
 
   // الخصم محسوب على العناصر اللي أدخل العميل معاها الكود فقط — قبل رسوم التوصيل.
   const codes = [...appliedCodes];

@@ -173,9 +173,20 @@ export const reviewModerationSchema = z.object({
 });
 
 /* ─── مناطق التوصيل ──────────────────────────────────────────────── */
+const deliveryDaySchema = z.enum([
+  "saturday",
+  "sunday",
+  "monday",
+  "tuesday",
+  "wednesday",
+  "thursday",
+  "friday",
+]);
+
 const baseDeliveryZoneFields = {
   name: z.string().trim().min(1, "اسم المنطقة مطلوب"),
-  days: z.array(z.string()).min(1, "اختر يوم توصيل مجاني واحد على الأقل"),
+  // القائمة الفاضية معناها «كل الأيام» — مش خطأ
+  days: z.array(deliveryDaySchema).max(7),
   isActive: z.boolean(),
   note: z.string().trim().optional(),
 };
@@ -494,6 +505,7 @@ export const storeSettingsSchema = z.object({
   theme: themeColorsSchema.partial().optional(),
   currency: z.string().trim().optional(),
   deliveryFee: z.number().min(0).optional(),
+  freeDeliveryDays: z.array(deliveryDaySchema).max(7).optional(),
   minimumOrder: z.number().min(0).optional(),
   estimatedDeliveryTime: z.string().trim().optional(),
   isStoreOpen: z.boolean().optional(),

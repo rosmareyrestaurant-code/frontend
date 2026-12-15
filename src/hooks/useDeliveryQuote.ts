@@ -1,20 +1,52 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useDelivery } from "@/context/DeliveryContext";
-import { getTodayKey } from "@/types/delivery";
+import {
+  deliveryFeeLabel,
+  isFreeDelivery,
+  resolveFreeDelivery,
+  type FreeDeliveryCustomer,
+} from "@/lib/free-delivery";
+import { DELIVERY_DAYS, type DeliveryDayKey } from "@/types/delivery";
 
-/** حساب عرض رسوم التوصيل في السلة — نفس منطق السيرفر في lib/pricing.ts */
+interface QuoteSettings {
+  fee: number;
+  globalDays: DeliveryDayKey[];
+}
+
+function isDayKey(value: unknown): value is DeliveryDayKey {
+  return typeof value === "string" && DELIVERY_DAYS.some((d) => d.key === value);
+}
+
+/**
+ * عرض رسوم التوصيل في السلة — نفس قاعدة lib/free-delivery.ts المستخدمة في السيرفر.
+ * لسهولة الاستخدام في خطوة المراجعة بنرجّع دالة تفحص عميل محدد كمان.
+ */
 export function useDeliveryQuote() {
-  const { selectedZone } = useDelivery();
-  const [storeFee, setStoreFee] = useState(0);
+  const { activeZones, selectedAreaId } = useDelivery();
+  const [settings, setSettings] = useState<QuoteSettings>({
+    fee: 0,
+    globalDays: [],
+  });
 
   useEffect(() => {
     let cancelled = false;
     fetch("/api/settings/public", { cache: "no-store" })
       .then((r) => r.json())
       .then((d) => {
-        if (!cancelled && d.success) setStoreFee(Number(d.data.deliveryFee) || 0);
+        if (!cancelled && d.success) {
+          const data = d.data as {
+            deliveryFee?: number;
+            freeDeliveryDays?: unknown;
+          };
+          setSettings({
+            fee: Number(data.deliveryFee) || 0,
+            globalDays: Array.isArray(data.freeDeliveryDays)
+              ? data.freeDeliveryDays.filter(isDayKey)
+              : [],
+          });
+        }
       })
       .catch(() => {});
     return () => {
@@ -22,9 +54,31 @@ export function useDeliveryQuote() {
     };
   }, []);
 
-  const isFree = !!selectedZone && selectedZone.days.includes(getTodayKey());
-  const amount = isFree ? 0 : storeFee;
-  const label = isFree ? "توصيل مجاني" : storeFee > 0 ? `${storeFee} ج.م` : "يحدد لاحقاً";
+  const quote = resolveFreeDelivery({
+    zones: activeZones,
+    customer: selectedAreaId ? { areaId: selectedAreaId } : null,
+    globalDays: settings.globalDays,
+  });
 
-  return { isFree, amount, label, fee: storeFee };
+  const isFreeForCustomer = useCallback(
+    (customer?: FreeDeliveryCustomer | null) =>
+      isFreeDelivery({
+        zones: activeZones,
+        customer,
+        globalDays: settings.globalDays,
+      }),
+    [activeZones, settings.globalDays],
+  );
+
+  return {
+    isFree: quote.isFree,
+    reason: quote.reason,
+    day: quote.day,
+    zone: quote.zone,
+    amount: quote.isFree ? 0 : settings.fee,
+    label: deliveryFeeLabel(quote.isFree, settings.fee),
+    fee: settings.fee,
+    globalDays: settings.globalDays,
+    isFreeForCustomer,
+  };
 }

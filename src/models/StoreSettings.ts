@@ -105,6 +105,7 @@ const storeSettingsSchema = new Schema(
     theme: { type: themeSchema, default: () => ({}) },
     currency: { type: String, default: "EGP" },
     deliveryFee: { type: Number, default: 0, min: 0 },
+    freeDeliveryDays: { type: [String], default: [] },
     minimumOrder: { type: Number, default: 0, min: 0 },
     estimatedDeliveryTime: { type: String, default: "30-45" },
     isStoreOpen: { type: Boolean, default: true },

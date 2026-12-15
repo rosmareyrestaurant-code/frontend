@@ -10,7 +10,7 @@ import { useDelivery } from "@/context/DeliveryContext";
 import { useDeliveryQuote } from "@/hooks/useDeliveryQuote";
 import MapLocationPicker, { type MapPickedLocation } from "@/components/common/MapLocationPicker";
 import { CustomerInfo } from "@/types";
-import { formatDays } from "@/types/delivery";
+import { dayLabel, formatDays } from "@/types/delivery";
 import { normalizeArabic } from "@/lib/arabic";
 
 interface CheckoutFormProps {
@@ -37,7 +37,14 @@ const FIELDS: {
 
 export default function CheckoutForm({ onBack, onNext, initialValues }: CheckoutFormProps) {
   const { subtotal, couponDiscount } = useShop();
-  const { isFree: isFreeDelivery, amount: deliveryAmount, label: deliveryLabel } = useDeliveryQuote();
+  const {
+    isFree: isFreeDelivery,
+    reason: freeReason,
+    day: freeDay,
+    zone: freeZone,
+    amount: deliveryAmount,
+    label: deliveryLabel,
+  } = useDeliveryQuote();
   const { activeZones, selectArea } = useDelivery();
 
   const [form, setForm] = useState<CustomerInfo>(
@@ -124,11 +131,17 @@ export default function CheckoutForm({ onBack, onNext, initialValues }: Checkout
         {FIELDS.map(({ key, label, placeholder, icon: Icon, type, multiline }) => (
           <div key={key} className="space-y-1.5">
             {/* المكان بيستنتج من العنوان: لو طابق منطقة مجانية نظهر التوضيح، غير كده مفيش حاجة */}
-            {key === "notes" && matchedZone && (
+            {key === "notes" && isFreeDelivery && (
               <p className="flex items-start gap-2 rounded-lg border border-emerald-500/25 bg-emerald-500/10 px-3 py-2.5 text-[11px] font-bold leading-relaxed text-emerald-400">
                 <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0" />
                 <span>
-                  مكانك ضمن مناطق التوصيل المجاني{matchedZone.days.length ? ` (${formatDays(matchedZone.days)})` : ""}.
+                  {freeReason === "global-day"
+                    ? `التوصيل مجاني اليوم (${dayLabel(freeDay)}) حسب إعدادات المتجر.`
+                    : freeReason === "zone-all-days"
+                      ? `التوصيل مجاني لمنطقة ${freeZone?.name ?? ""} كل الأيام.`
+                      : freeReason === "zone-day"
+                        ? `التوصيل مجاني لمنطقة ${freeZone?.name ?? ""} في ${formatDays(freeZone?.days ?? [])}.`
+                        : ""}
                 </span>
               </p>
             )}
