@@ -54,10 +54,8 @@ export default function CartDrawer() {
   });
   const [orderRef, setOrderRef]   = useState("");
   const [resumeReview, setResumeReview] = useState(false);
-  const [orderingClosed, setOrderingClosed] = useState(() => isOrderingClosedNow());
-  const [orderingClosedMessage, setOrderingClosedMessage] = useState(() =>
-    isOrderingClosedNow() ? ORDERING_CLOSED_MESSAGE : "",
-  );
+  const [orderingClosed, setOrderingClosed] = useState(false);
+  const [orderingClosedMessage, setOrderingClosedMessage] = useState("");
   const skipPersistRef = useRef(false);
   const [dragY, setDragY]         = useState(0);
   const [isDragging, setIsDragging] = useState(false);
