@@ -14,6 +14,7 @@ import {
   writeCheckoutDraft,
   clearCheckoutDraft,
 } from "@/lib/clientStorage";
+import { isOrderingClosedNow, ORDERING_CLOSED_MESSAGE } from "@/lib/cairo-date";
 import { createTempOrderRef } from "@/lib/whatsapp-share";
 import { useEffect, useRef, useState } from "react";
 import { CustomerInfo } from "@/types";
@@ -53,8 +54,10 @@ export default function CartDrawer() {
   });
   const [orderRef, setOrderRef]   = useState("");
   const [resumeReview, setResumeReview] = useState(false);
-  const [orderingClosed, setOrderingClosed] = useState(false);
-  const [orderingClosedMessage, setOrderingClosedMessage] = useState("");
+  const [orderingClosed, setOrderingClosed] = useState(() => isOrderingClosedNow());
+  const [orderingClosedMessage, setOrderingClosedMessage] = useState(() =>
+    isOrderingClosedNow() ? ORDERING_CLOSED_MESSAGE : "",
+  );
   const skipPersistRef = useRef(false);
   const [dragY, setDragY]         = useState(0);
   const [isDragging, setIsDragging] = useState(false);
@@ -117,21 +120,39 @@ export default function CartDrawer() {
 
   useEffect(() => {
     if (!isCartOpen) return;
+    const syncLocal = () => {
+      const closed = isOrderingClosedNow();
+      setOrderingClosed((prev) => prev || closed);
+      if (closed) {
+        setOrderingClosedMessage((prev) => prev || ORDERING_CLOSED_MESSAGE);
+      }
+    };
+    syncLocal();
+
     let cancelled = false;
     fetch("/api/settings/public", { cache: "no-store" })
       .then((r) => r.json())
       .then((d) => {
         if (cancelled || !d?.success) return;
-        setOrderingClosed(Boolean(d.data?.orderingClosed));
+        const closed = Boolean(d.data?.orderingClosed) || isOrderingClosedNow();
+        setOrderingClosed(closed);
         setOrderingClosedMessage(
-          typeof d.data?.orderingClosedMessage === "string"
-            ? d.data.orderingClosedMessage
+          closed
+            ? typeof d.data?.orderingClosedMessage === "string" &&
+              d.data.orderingClosedMessage
+              ? d.data.orderingClosedMessage
+              : ORDERING_CLOSED_MESSAGE
             : "",
         );
       })
-      .catch(() => {});
+      .catch(() => {
+        syncLocal();
+      });
+
+    const id = window.setInterval(syncLocal, 30_000);
     return () => {
       cancelled = true;
+      window.clearInterval(id);
     };
   }, [isCartOpen, step]);
 
