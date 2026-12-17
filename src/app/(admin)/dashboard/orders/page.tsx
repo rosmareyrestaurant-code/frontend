@@ -24,6 +24,7 @@ import { useRowSelection } from "@/hooks/useRowSelection";
 import { bulkDelete } from "@/lib/bulk-delete";
 import { NEW_ORDERS_EVENT } from "@/hooks/useNewOrders";
 import { useAutoPrintSetting } from "@/hooks/useAutoPrintOrders";
+import { getTabRole } from "@/hooks/useAdminAuth";
 import { AdminOrder, PAYMENT_METHOD_LABELS, OrderStats, OrderViewFilter } from "@/types/admin";
 
 // Mock data — مفعّلة مؤقتاً للتيست (رجّع تعليقها وشغّل الـ API بعد الانتهاء)
@@ -247,6 +248,8 @@ export default function OrdersPage() {
   const [page, setPage] = useState(1);
   const loadedOnce = useRef(false);
   const autoPrint = useAutoPrintSetting();
+  const [canDeleteOrders, setCanDeleteOrders] = useState(false);
+  useEffect(() => { setCanDeleteOrders(getTabRole() === "admin"); }, []);
 
   // ملاحظة الكاشير على الطلب المفتوح — تُحفظ في تفاصيل الطلب
   const [cashierNoteDraft, setCashierNoteDraft] = useState("");
@@ -340,6 +343,10 @@ export default function OrdersPage() {
   useEffect(() => { queueMicrotask(() => { void fetchOrders(); }); }, [fetchOrders]);
 
   const deleteSelectedOrders = async () => {
+    if (!canDeleteOrders) {
+      showToast("هذه الصلاحية متاحة للمدير فقط", "error");
+      return;
+    }
     if (!selection.hasSelection) return;
     const ids = [...selection.selectedIds];
     setBulkDeleting(true);
@@ -731,6 +738,7 @@ export default function OrdersPage() {
           <EmptyState icon={ShoppingBag} title="لا توجد طلبات" description="لم يتم العثور على طلبات مطابقة" />
         ) : (
           <>
+            {canDeleteOrders && (
             <BulkActionsBar
               count={selection.count}
               onDelete={deleteSelectedOrders}
@@ -740,6 +748,7 @@ export default function OrdersPage() {
               message={`هل تريد حذف ${selection.count} ${selection.count === 1 ? "طلب" : "طلبات"}؟ لا يمكن التراجع.`}
               confirmText="حذف الطلبات"
             />
+            )}
             <div className="admin-table-scroll overflow-x-auto">
               <table className="admin-table admin-table--orders w-full min-w-[1040px] text-right">
                 <thead>
