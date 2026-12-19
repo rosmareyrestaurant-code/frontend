@@ -122,11 +122,11 @@ export async function getHomeData() {
       .limit(500)
       .lean(),
     CategoryModel.find({ isActive: true }).sort({ sortOrder: 1, createdAt: 1 }).lean(),
-    BannerModel.find({ isActive: true, position: "hero" }).sort({ sortOrder: 1 }).lean(),
+    BannerModel.find({ isActive: true }).sort({ sortOrder: 1 }).lean(),
   ]);
 
   const today = new Date().toISOString().split("T")[0];
-  const heroBanners = bannerDocs
+  const activeBanners = bannerDocs
     .filter((b) => {
       if (b.startDate && b.startDate > today) return false;
       if (b.endDate && b.endDate < today) return false;
@@ -134,10 +134,14 @@ export async function getHomeData() {
     })
     .map((b) => toPublicBanner(b as unknown as BannerLean));
 
+  const heroBanners = activeBanners.filter((b) => b.position === "hero");
+  const middleBanners = activeBanners.filter((b) => b.position === "middle");
+
   return {
     products: productDocs.map((p) => toPublicProduct(p as unknown as ProductLean)),
     categories: categoryDocs.map((c) => toPublicCategory(c as unknown as CategoryLean)),
     heroBanners,
+    middleBanners,
   };
 }
 

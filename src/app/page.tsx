@@ -23,7 +23,7 @@ const LEGACY_SECTIONS = [
 ];
 
 export default async function HomePage() {
-  const { products, categories, heroBanners } = await getHomeData();
+  const { products, categories, heroBanners, middleBanners } = await getHomeData();
 
   const byCategory: Record<string, Product[]> = {};
   for (const p of products) {
@@ -73,7 +73,7 @@ export default async function HomePage() {
       <PopularSection products={popular} />
       {sections.map(({ id, title, products: sectionProducts }, index) => (
         <Fragment key={id}>
-          {index === sections.length - 1 && <PromoBanners />}
+          {index === sections.length - 1 && <PromoBanners banners={middleBanners} />}
           <ProductSection id={id} title={title} products={sectionProducts} />
         </Fragment>
       ))}
