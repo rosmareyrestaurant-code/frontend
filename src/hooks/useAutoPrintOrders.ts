@@ -80,14 +80,17 @@ export function useAutoPrintOrders() {
 
     let cancelled = false;
     let timer: ReturnType<typeof setTimeout> | null = null;
+    let watchdog: ReturnType<typeof setInterval> | null = null;
     let inFlight = false;
     let inFlightSince = 0;
+    let lastTickAt = Date.now();
 
-    const tick = async () => {
+    const tick = async (force = false) => {
       if (cancelled) return;
       // حماية من fetch معلّق (مثلاً بعد سكون الشبكة/اللاب توب): ما نسيبش
       // inFlight يفضل true للأبد فيموت الطابور لحد إعادة تحميل الصفحة.
       if (inFlight && Date.now() - inFlightSince < 30_000) return;
+      if (inFlight && !force) return;
 
       // لا نرجع بسبب visibilityState: لما الكاشير يقلب على نظام تاني بيخنق
       // المتصفح المؤقت أو يجمّده، والرجوع للمتصفح كان هو اللي بيشغّل الطباعة.
@@ -121,11 +124,13 @@ export function useAutoPrintOrders() {
         /* الشبكة قطعت/الطلب اتعلّق وانتهت مهلته — الدورة الجاية هتحاول من نفس الـ DB */
       } finally {
         clearTimeout(fetchTimeout);
+        lastTickAt = Date.now();
         inFlight = false;
       }
     };
 
     const schedule = (delay: number) => {
+      if (timer) clearTimeout(timer);
       timer = setTimeout(async () => {
         try {
           await tick();
@@ -137,19 +142,37 @@ export function useAutoPrintOrders() {
 
     schedule(FIRST_POLL_DELAY_MS);
 
-    // لما المستخدم يرجع للتاب نفحص فوراً بدل ما نستنى الدورة الجاية
+    // Watchdog: لو التاب اتجمّد/اتخنق ورجع، أو الحلقة ماتت لأي سبب،
+    // نفحص الطابور فوراً بدل انتظار دورة عادية.
+    watchdog = setInterval(() => {
+      if (cancelled) return;
+      if (Date.now() - lastTickAt > POLL_INTERVAL_MS * 3) {
+        void tick(true);
+      }
+    }, 15_000);
+
+    // لما المستخدم يرجع للتاب/الشاشة/النت نفحص فوراً بدل ما نستنى الدورة الجاية
+    const onWake = () => { void tick(true); };
     const onVisibility = () => {
-      if (document.visibilityState === "visible") void tick();
+      if (document.visibilityState === "visible") void tick(true);
     };
     // طلب جديد وصل للوحة التحكم — نطبعه فوراً بدل ما نستنى الدورة الجاية
-    const onNewOrders = () => { void tick(); };
+    const onNewOrders = () => { void tick(true); };
+
     document.addEventListener("visibilitychange", onVisibility);
+    window.addEventListener("focus", onWake);
+    window.addEventListener("online", onWake);
+    window.addEventListener("pageshow", onWake);
     window.addEventListener(NEW_ORDERS_EVENT, onNewOrders);
 
     return () => {
       cancelled = true;
       if (timer) clearTimeout(timer);
+      if (watchdog) clearInterval(watchdog);
       document.removeEventListener("visibilitychange", onVisibility);
+      window.removeEventListener("focus", onWake);
+      window.removeEventListener("online", onWake);
+      window.removeEventListener("pageshow", onWake);
       window.removeEventListener(NEW_ORDERS_EVENT, onNewOrders);
     };
   }, [pathname, enabled]);

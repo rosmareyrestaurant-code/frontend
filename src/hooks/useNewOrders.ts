@@ -165,12 +165,24 @@ export function useNewOrders() {
       if (document.visibilityState === "visible") start();
       else stop();
     };
+    const onWake = () => {
+      if (document.visibilityState === "visible") {
+        start();
+        void poll();
+      }
+    };
 
     start();
     document.addEventListener("visibilitychange", onVisibility);
+    window.addEventListener("focus", onWake);
+    window.addEventListener("online", onWake);
+    window.addEventListener("pageshow", onWake);
     return () => {
       stop();
       document.removeEventListener("visibilitychange", onVisibility);
+      window.removeEventListener("focus", onWake);
+      window.removeEventListener("online", onWake);
+      window.removeEventListener("pageshow", onWake);
     };
   }, [poll]);
 
