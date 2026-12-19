@@ -81,17 +81,25 @@ export function useAutoPrintOrders() {
     let cancelled = false;
     let timer: ReturnType<typeof setTimeout> | null = null;
     let inFlight = false;
+    let inFlightSince = 0;
 
     const tick = async () => {
-      if (cancelled || inFlight) return;
+      if (cancelled) return;
+      // حماية من fetch معلّق (مثلاً بعد سكون الشبكة/اللاب توب): ما نسيبش
+      // inFlight يفضل true للأبد فيموت الطابور لحد إعادة تحميل الصفحة.
+      if (inFlight && Date.now() - inFlightSince < 30_000) return;
 
       // لا نرجع بسبب visibilityState: لما الكاشير يقلب على نظام تاني بيخنق
       // المتصفح المؤقت أو يجمّده، والرجوع للمتصفح كان هو اللي بيشغّل الطباعة.
       // نسيب الدورة شغالة عشان تطبع حتى وهي في الخلفية (بحدود المتصفح).
       inFlight = true;
+      inFlightSince = Date.now();
+      const controller = new AbortController();
+      const fetchTimeout = setTimeout(() => controller.abort(), 15_000);
       try {
         const res = await fetch(`/api/admin/print-queue?limit=${BATCH_LIMIT}`, {
           cache: "no-store",
+          signal: controller.signal,
         });
         if (!res.ok) return;
         const d = await res.json();
@@ -110,16 +118,20 @@ export function useAutoPrintOrders() {
           await new Promise((resolve) => setTimeout(resolve, 700));
         }
       } catch {
-        /* الشبكة قطعت — الدورة الجاية هتحاول من جديد من نفس الـ DB */
+        /* الشبكة قطعت/الطلب اتعلّق وانتهت مهلته — الدورة الجاية هتحاول من نفس الـ DB */
       } finally {
+        clearTimeout(fetchTimeout);
         inFlight = false;
       }
     };
 
     const schedule = (delay: number) => {
       timer = setTimeout(async () => {
-        await tick();
-        if (!cancelled) schedule(POLL_INTERVAL_MS);
+        try {
+          await tick();
+        } finally {
+          if (!cancelled) schedule(POLL_INTERVAL_MS);
+        }
       }, delay);
     };
 

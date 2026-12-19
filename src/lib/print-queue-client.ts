@@ -39,15 +39,22 @@ type AttemptStatus = "printed" | "unconfirmed" | "failed";
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 async function postJson(url: string, body: unknown, keepalive = false) {
-  const res = await fetch(url, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
-    // نتيجة الطباعة لازم توصل حتى لو الكاشير قفل التاب بعد ما الورق طلع.
-    keepalive,
-  });
-  const data = await res.json().catch(() => null);
-  return { res, data };
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 15_000);
+  try {
+    const res = await fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+      // نتيجة الطباعة لازم توصل حتى لو الكاشير قفل التاب بعد ما الورق طلع.
+      keepalive,
+      signal: controller.signal,
+    });
+    const data = await res.json().catch(() => null);
+    return { res, data };
+  } finally {
+    clearTimeout(timeout);
+  }
 }
 
 function notifyUi() {
@@ -57,12 +64,21 @@ function notifyUi() {
 }
 
 async function fetchOrderState(orderId: string): Promise<AdminOrder | null> {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 10_000);
   try {
-    const res = await fetch(`/api/admin/orders/${orderId}`, { cache: "no-store" });
-    const d = await res.json();
-    return d?.success ? (d.data as AdminOrder) : null;
+    return await (async () => {
+      const res = await fetch(`/api/admin/orders/${orderId}`, {
+        cache: "no-store",
+        signal: controller.signal,
+      });
+      const d = await res.json();
+      return d?.success ? (d.data as AdminOrder) : null;
+    })();
   } catch {
     return null;
+  } finally {
+    clearTimeout(timeout);
   }
 }
 

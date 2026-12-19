@@ -81,6 +81,7 @@ export function useNewOrders() {
   const sinceRef = useRef<number | null>(null);
   const soundEnabledRef = useRef(soundEnabled);
   const inFlightRef = useRef(false);
+  const inFlightSinceRef = useRef(0);
 
   useEffect(() => {
     try {
@@ -103,11 +104,18 @@ export function useNewOrders() {
 
   const poll = useCallback(async () => {
     const since = sinceRef.current;
-    if (since == null || inFlightRef.current) return;
+    if (since == null) return;
+    // حماية من طلب معلّق بعد سكون الشبكة/التاب: لو inFlight فضل true مدة طويلة
+    // نسمح بدورة جديدة بدل ما يتوقف polling الإشعارات للأبد.
+    if (inFlightRef.current && Date.now() - (inFlightSinceRef.current ?? 0) < 30_000) return;
     inFlightRef.current = true;
+    inFlightSinceRef.current = Date.now();
+    const controller = new AbortController();
+    const fetchTimeout = setTimeout(() => controller.abort(), 15_000);
     try {
       const res = await fetch(`/api/admin/notifications/orders?since=${since}`, {
         cache: "no-store",
+        signal: controller.signal,
       });
       if (!res.ok) return;
       const d = await res.json();
@@ -133,8 +141,9 @@ export function useNewOrders() {
         window.dispatchEvent(new CustomEvent(NEW_ORDERS_EVENT, { detail: orders }));
       }
     } catch {
-      /* الشبكة ممكن تكون قطعت لحظياً — نحاول تاني في الدورة الجاية */
+      /* الشبكة ممكن تكون قطعت/الطلب اتعلّق وانتهت مهلته — نحاول تاني في الدورة الجاية */
     } finally {
+      clearTimeout(fetchTimeout);
       inFlightRef.current = false;
     }
   }, []);
