@@ -243,7 +243,8 @@ export const customerInfoSchema = z.object({
     .string()
     .trim()
     .regex(EGY_PHONE, "رقم غير صحيح — يبدأ بـ 01 ومكوّن من 11 رقم"),
-  address: z.string().trim().min(8, "يرجى إدخال عنوان تفصيلي أكثر"),
+  // أي نص يكتبه العميل مقبول — بدون حد أدنى للطول أو التحقق من صيغة العنوان
+  address: z.string().trim().min(1, "العنوان مطلوب للتوصيل"),
   notes: z.string().trim().optional(),
   lat: z.number().optional(),
   lng: z.number().optional(),

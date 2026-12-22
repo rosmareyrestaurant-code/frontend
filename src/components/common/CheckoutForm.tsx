@@ -83,8 +83,8 @@ export default function CheckoutForm({ onBack, onNext, initialValues }: Checkout
     if (!form.phone.trim())            e.phone   = "رقم الهاتف مطلوب";
     else if (!/^01[0-5]\d{8}$/.test(form.phone.replace(/\s/g, "")))
                                        e.phone   = "رقم غير صحيح — يبدأ بـ 01 ومكوّن من 11 رقم";
+    // أي نص يكتبه العميل مقبول — فقط لازم يكون فيه حاجة (مش فاضي)
     if (!form.address.trim())          e.address = "العنوان مطلوب للتوصيل";
-    else if (form.address.trim().length < 8) e.address = "يرجى إدخال عنوان تفصيلي أكثر";
     setErrors(e);
     return Object.keys(e).length === 0;
   };
