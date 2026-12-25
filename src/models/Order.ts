@@ -130,6 +130,46 @@ const orderSchema = new Schema(
       enum: ["pending", "sent", "printed"],
       default: "pending",
     },
+
+    // مصدر الطلب (website = موقع العملاء، phone = طلب تليفون أنشأه الكاشير)
+    orderSource: {
+      type: String,
+      enum: ["website", "phone"],
+    },
+    orderSourceLabel: { type: String, default: "" },
+    createdBy: { type: String, default: "" },
+    createdByName: { type: String, default: "" },
+
+    // قرار استقبال الكاشير (طبقة مستقلة عن الدفع/الإلغاء/الطباعة)
+    // undefined = طلب قديم (legacy) يتصرف مثل النظام السابق بدون تنبيهات.
+    cashierDecision: {
+      type: String,
+      enum: ["pending", "accepted", "rejected", "reopened"],
+    },
+    cashierDecisionAt: { type: Date },
+    cashierDecisionBy: { type: String, default: "" },
+    cashierDecisionByName: { type: String, default: "" },
+    cashierDecisionHistory: [
+      {
+        action: { type: String, enum: ["accepted", "rejected", "reopened"] },
+        at: { type: Date },
+        by: { type: String, default: "" },
+        byName: { type: String, default: "" },
+        _id: false,
+      },
+    ],
+    // تنبيهات المكالمة الواردة — نوافذ ثابتة من createdAt (0/10/20/30 دقيقة)
+    cashierAlert: {
+      window0At: { type: Date },
+      window10At: { type: Date },
+      window20At: { type: Date },
+      window30At: { type: Date },
+      lastNotifiedAt: { type: Date },
+      notificationCount: { type: Number, default: 0 },
+      nextNotifyAt: { type: Date },
+      expiresAt: { type: Date },
+      stoppedReason: { type: String, default: "" },
+    },
   },
   { timestamps: true },
 );

@@ -139,6 +139,11 @@ export function ShopProvider({ children }: { children: React.ReactNode }) {
   const writeGuard = useRef(false);
   /* معرّف ثابت لمحاولة الطلب — يمنع تكرار الطلب لو اتعاد إرساله بعد خطأ */
   const clientOrderIdRef = useRef<string | null>(null);
+  /* لتتبع هل السلة كانت فاضية قبل الإضافة (لفتح الدرج أول مرة فقط) */
+  const cartLengthRef = useRef(0);
+  useEffect(() => {
+    cartLengthRef.current = cart.length;
+  }, [cart]);
 
   /* ── Hydration: قراءة sessionStorage ثم جلب بيانات المنتجات من الـ API ── */
   useEffect(() => {
@@ -257,6 +262,7 @@ export function ShopProvider({ children }: { children: React.ReactNode }) {
           ? { ...product, price: size.price, originalPrice: size.originalPrice }
           : product;
 
+      const shouldOpenCart = cartLengthRef.current === 0;
       setCart((prev) => {
         const idx = prev.findIndex(
           (item) =>
@@ -281,6 +287,7 @@ export function ShopProvider({ children }: { children: React.ReactNode }) {
           },
         ];
       });
+      if (shouldOpenCart) setIsCartOpen(true);
     },
     [],
   );

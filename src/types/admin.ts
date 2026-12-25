@@ -82,6 +82,29 @@ export const PRINT_STATE_LABELS: Record<PrintState, string> = {
   unconfirmed: "طباعة غير مؤكدة",
 };
 
+// ─── أنواع قديمة محفوظة في قاعدة البيانات (legacy) ─────────────────
+/** تُحتفظ تعريفاتها للتوافق مع بيانات الطلبات القديمة فقط — لا تُستخدم في الواجهة */
+export type CashierDecision = "pending" | "accepted" | "rejected" | "reopened";
+
+export interface CashierDecisionHistoryEntry {
+  action?: "accepted" | "rejected" | "reopened";
+  at?: string;
+  by?: string;
+  byName?: string;
+}
+
+export interface CashierAlertState {
+  window0At?: string;
+  window10At?: string;
+  window20At?: string;
+  window30At?: string;
+  lastNotifiedAt?: string;
+  notificationCount?: number;
+  nextNotifyAt?: string;
+  expiresAt?: string;
+  stoppedReason?: string;
+}
+
 // ─── عنصر في الطلب ─────────────────────────────────────────────────
 export interface AdminOrderAddon {
   id: string;
@@ -137,6 +160,10 @@ export interface AdminOrder {
   paymentRejectionReason?: string;
   paymentRejectedAt?: string;
   status: OrderStatus;
+  /** مصدر الطلب: website (الموقع) أو phone (طلب تليفون من الكاشير) */
+  orderSource?: "website" | "phone";
+  orderSourceLabel?: string;
+  createdByName?: string;
   /** سبب الإلغاء — منفصل تماماً عن ملاحظات العميل وملاحظات الكاشير */
   cancellationReason?: string;
   /** وقت الإلغاء ومن قام به — بيانات تدقيق */
@@ -154,6 +181,13 @@ export interface AdminOrder {
   printKitchenState?: PrintCopyState;
   /** حالة طباعة نسخة الكاشير — pending/sent/printed */
   printCashierState?: PrintCopyState;
+  /** قرار استقبال الكاشير — غير موجود للطلبات القديمة (legacy) */
+  cashierDecision?: CashierDecision;
+  cashierDecisionAt?: string;
+  cashierDecisionBy?: string;
+  cashierDecisionByName?: string;
+  cashierDecisionHistory?: CashierDecisionHistoryEntry[];
+  cashierAlert?: CashierAlertState;
   createdAt: string; // ISO string
 }
 

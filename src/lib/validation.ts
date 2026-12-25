@@ -281,6 +281,15 @@ export const createOrderSchema = z.object({
   couponCode: z.string().trim().max(30).optional(),
 });
 
+/** إنشاء طلب تليفون من لوحة الكاشير (يتطلب جلسة موظف) */
+export const createPhoneOrderSchema = z.object({
+  items: z.array(orderItemInputSchema).min(1, "السلة فاضية"),
+  customer: customerInfoSchema,
+  paymentMethod: z.enum(["cash", "vodafone_cash", "instapay"]).default("cash"),
+  couponCode: z.string().trim().max(30).optional(),
+  clientOrderId: z.string().trim().min(8, "معرّف الطلب غير صالح").max(80, "معرّف الطلب غير صالح"),
+});
+
 /* ─── إدارة الطلبات ──────────────────────────────────────────────── */
 /** الإلغاء هو التغيير الوحيد المسموح على حالة الطلب — والسبب مطلوب */
 export const cancelOrderSchema = z.object({
@@ -356,6 +365,20 @@ export const printResultSchema = z.object({
   (d) => d.copy !== undefined || d.status !== undefined,
   "يجب تحديد copy أو status",
 );
+
+export const cashierInboxDecisionSchema = z.object({
+  orderId: z.string().trim().min(1, "معرّف الطلب مطلوب"),
+  action: z.enum(["accept", "reject"]),
+});
+
+export const cashierInboxReopenSchema = z.object({
+  orderId: z.string().trim().min(1, "معرّف الطلب مطلوب"),
+});
+
+export const cashierInboxAckAlertSchema = z.object({
+  orderId: z.string().trim().min(1, "معرّف الطلب مطلوب"),
+  windowIndex: z.union([z.literal(0), z.literal(1), z.literal(2), z.literal(3)]),
+});
 
 /* ─── المصادقة ───────────────────────────────────────────────────── */
 export const adminLoginSchema = z.object({

@@ -174,6 +174,10 @@ interface OrderLean {
   paymentRejectedAt?: Date | string;
   paymentRejectedBy?: string;
   orderStatus?: OrderDbStatus;
+  orderSource?: "website" | "phone";
+  orderSourceLabel?: string;
+  createdBy?: string;
+  createdByName?: string;
   notes?: string;
   cashierNote?: string;
   cancellationReason?: string;
@@ -186,6 +190,27 @@ interface OrderLean {
   printedAt?: Date | string;
   printKitchenState?: "pending" | "sent" | "printed";
   printCashierState?: "pending" | "sent" | "printed";
+  cashierDecision?: "pending" | "accepted" | "rejected" | "reopened";
+  cashierDecisionAt?: Date | string | null;
+  cashierDecisionBy?: string;
+  cashierDecisionByName?: string;
+  cashierDecisionHistory?: {
+    action?: "accepted" | "rejected" | "reopened";
+    at?: Date | string | null;
+    by?: string;
+    byName?: string;
+  }[];
+  cashierAlert?: {
+    window0At?: Date | string | null;
+    window10At?: Date | string | null;
+    window20At?: Date | string | null;
+    window30At?: Date | string | null;
+    lastNotifiedAt?: Date | string | null;
+    notificationCount?: number;
+    nextNotifyAt?: Date | string | null;
+    expiresAt?: Date | string | null;
+    stoppedReason?: string;
+  } | null;
   createdAt: string;
 }
 
@@ -522,6 +547,9 @@ export function toAdminOrder(doc: OrderLean): AdminOrder {
       : undefined,
     // القيم القديمة وأي طلب بلا حالة تُعامل كطلب عادي؛ الإلغاء وحده حالة ظاهرة.
     status: doc.orderStatus === "cancelled" ? "cancelled" : "active",
+    orderSource: doc.orderSource,
+    orderSourceLabel: doc.orderSourceLabel || undefined,
+    createdByName: doc.createdByName || undefined,
     cancellationReason: doc.cancellationReason || undefined,
     cancelledAt: toIso(doc.cancelledAt),
     cancelledByName: doc.cancelledByName || undefined,
@@ -533,6 +561,33 @@ export function toAdminOrder(doc: OrderLean): AdminOrder {
     printedAt: doc.printedAt ? new Date(doc.printedAt).toISOString() : undefined,
     printKitchenState: doc.printKitchenState ?? "pending",
     printCashierState: doc.printCashierState ?? "pending",
+    cashierDecision: doc.cashierDecision,
+    cashierDecisionAt: toIso(doc.cashierDecisionAt),
+    cashierDecisionBy: doc.cashierDecisionBy || undefined,
+    cashierDecisionByName: doc.cashierDecisionByName || undefined,
+    cashierDecisionHistory: Array.isArray(doc.cashierDecisionHistory)
+      ? doc.cashierDecisionHistory
+          .filter((e) => e?.action && e?.at)
+          .map((e) => ({
+            action: e.action as "accepted" | "rejected" | "reopened",
+            at: toIso(e.at) ?? new Date().toISOString(),
+            by: e.by || undefined,
+            byName: e.byName || undefined,
+          }))
+      : undefined,
+    cashierAlert: doc.cashierAlert
+      ? {
+          window0At: toIso(doc.cashierAlert.window0At),
+          window10At: toIso(doc.cashierAlert.window10At),
+          window20At: toIso(doc.cashierAlert.window20At),
+          window30At: toIso(doc.cashierAlert.window30At),
+          lastNotifiedAt: toIso(doc.cashierAlert.lastNotifiedAt),
+          notificationCount: doc.cashierAlert.notificationCount ?? 0,
+          nextNotifyAt: toIso(doc.cashierAlert.nextNotifyAt),
+          expiresAt: toIso(doc.cashierAlert.expiresAt),
+          stoppedReason: doc.cashierAlert.stoppedReason || undefined,
+        }
+      : undefined,
     createdAt: doc.createdAt,
   };
 }

@@ -790,6 +790,9 @@ export default function OrdersPage() {
                       <td className="px-5 py-3.5">
                         <div className="flex flex-wrap items-center gap-1.5">
                           <span className="font-black text-[var(--color-text-primary)]" dir="ltr">#{order.orderNumber}</span>
+                          {order.orderSource === "phone" && (
+                            <span className="rounded-full bg-[#EAF2FF] px-2 py-0.5 text-[10px] font-bold text-[#4C6E91]">طلب كاشير</span>
+                          )}
                           {order.status === "cancelled" && (
                             <span className="rounded-full bg-[#FAE4E0] px-2 py-0.5 text-[10px] font-bold text-[#C25B4F]">ملغي</span>
                           )}
@@ -858,7 +861,14 @@ export default function OrdersPage() {
           <div className="space-y-5">
             {/* بيانات العميل */}
             <div className="space-y-3 rounded-[14px] border border-[var(--color-border)] bg-[var(--color-surface-secondary)] p-4">
-              <h3 className="text-[11px] font-black tracking-wide text-[var(--color-primary)]">بيانات العميل</h3>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h3 className="text-[11px] font-black tracking-wide text-[var(--color-primary)]">بيانات العميل</h3>
+                {selectedOrder.orderSource === "phone" && (
+                  <span className="rounded-full bg-[#EAF2FF] px-2.5 py-1 text-[10.5px] font-bold text-[#4C6E91]">
+                    طلب كاشير{selectedOrder.createdByName ? ` • ${selectedOrder.createdByName}` : ""}
+                  </span>
+                )}
+              </div>
               <div className="grid gap-3 sm:grid-cols-2">
                 <div>
                   <p className="text-[10px] font-semibold text-[var(--color-text-muted)]">الاسم</p>

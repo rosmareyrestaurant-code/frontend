@@ -81,6 +81,8 @@ function OrderConfirmationInner() {
   const [reviewCustomerName, setReviewCustomerName] = useState("");
   const [showReviewModal, setShowReviewModal] = useState(false);
   const [canReview, setCanReview] = useState(false);
+  // التقييم يظهر للعملاء على الموبايل فقط (لا يظهر للكاشير على الكمبيوتر)
+  const [isMobileViewport, setIsMobileViewport] = useState(false);
 
   useEffect(() => {
     async function loadOrder() {
@@ -122,6 +124,12 @@ function OrderConfirmationInner() {
   useEffect(() => {
     if (!reviewToken) return;
     if (window.localStorage.getItem(REVIEW_PROMPT_DONE_KEY) === reviewToken) return;
+
+    // يظهر للعملاء على الموبايل فقط، ولا يظهر على الكمبيوتر (لتجنب إزعاج الكاشير)
+    const mobile = window.matchMedia("(max-width: 767px)").matches;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- قراءة viewport بعد mount لتجنب hydration mismatch
+    setIsMobileViewport(mobile);
+    if (!mobile) return;
 
     let cancelled = false;
     fetch(`/api/reviews/eligibility?token=${encodeURIComponent(reviewToken)}`, { cache: "no-store" })
@@ -314,7 +322,7 @@ function OrderConfirmationInner() {
               <Link href="/" className="inline-flex items-center gap-2 rounded-xl bg-emerald-500 px-5 py-2.5 text-sm font-bold text-white hover:bg-emerald-600 transition-colors">
                 <span>العودة للرئيسية</span><ArrowLeft className="h-4 w-4" />
               </Link>
-              {canReview && (
+              {canReview && isMobileViewport && (
                 <button
                   type="button"
                   onClick={() => setShowReviewModal(true)}
