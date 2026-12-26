@@ -39,10 +39,8 @@ function clearCookie(res: NextResponse, name: string) {
 
 export async function proxy(req: NextRequest) {
   const path = req.nextUrl.pathname;
-  const isCashierAllowedPath =
-    path === "/dashboard/orders" ||
-    path.startsWith("/dashboard/orders/") ||
-    path === "/dashboard/phone-order";
+  const isOrdersPath =
+    path === "/dashboard/orders" || path.startsWith("/dashboard/orders/");
 
   const secret = process.env.AUTH_SECRET;
   if (!secret) {
@@ -78,8 +76,8 @@ export async function proxy(req: NextRequest) {
   if (hasAdmin) {
     res = NextResponse.next();
   } else if (hasCashier) {
-    // حساب الكاشير مسموح له بصفحة الطلبات وصفحة طلب تليفون فقط
-    res = isCashierAllowedPath
+    // حساب الكاشير مسموح له بصفحة الطلبات فقط
+    res = isOrdersPath
       ? NextResponse.next()
       : NextResponse.redirect(new URL("/dashboard/orders", req.url));
   } else {

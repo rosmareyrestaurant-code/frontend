@@ -6,7 +6,7 @@ import { usePathname, useRouter } from "next/navigation";
 import {
   LayoutDashboard, ShoppingBag, Package, Grid3x3,
   Megaphone, Flame, Users, Settings, LogOut, X, ExternalLink, MapPin,
-  UserCog, Palette, TicketPercent, Star, PhoneCall,
+  UserCog, Palette, TicketPercent, Star,
 } from "lucide-react";
 import { beginAdminLogout, getTabRole } from "@/hooks/useAdminAuth";
 import Logo from "@/components/common/Logo";
@@ -14,7 +14,6 @@ import Logo from "@/components/common/Logo";
 const NAV_ITEMS = [
   { label: "الرئيسية",          href: "/dashboard",            icon: LayoutDashboard, adminOnly: true },
   { label: "الطلبات",            href: "/dashboard/orders",     icon: ShoppingBag },
-  { label: "إضافة طلب",          href: "/dashboard/phone-order", icon: PhoneCall },
   { label: "المنتجات",           href: "/dashboard/products",   icon: Package, adminOnly: true },
   { label: "التصنيفات",          href: "/dashboard/categories", icon: Grid3x3, adminOnly: true },
   { label: "البنرات",            href: "/dashboard/banners",    icon: Megaphone, adminOnly: true },
@@ -56,7 +55,7 @@ export function AdminSidebar({ isOpen, onClose }: AdminSidebarProps) {
 
   const navItems =
     role === "cashier"
-      ? NAV_ITEMS.filter((item) => item.href === "/dashboard/orders" || item.href === "/dashboard/phone-order")
+      ? NAV_ITEMS.filter((item) => item.href === "/dashboard/orders")
       : role === null
         ? NAV_ITEMS.filter((item) => !item.adminOnly)
         : NAV_ITEMS;

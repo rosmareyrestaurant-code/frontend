@@ -264,10 +264,8 @@ export async function POST(req: NextRequest) {
           paymentMethod === "cash" ? "" : transactionReference ?? "",
         // حالة الدفع بتتحدد هنا فقط — أي paymentStatus/isPaid قادم من المتصفح بيتجاهل
         paymentStatus: "pending",
-        // يدخل الطابور فوراً للطباعة التلقائية (نسخة مطبخ + كاشير)
+        // الطابور بيستقبل الطلبات الجديدة فقط — الطلبات القديمة من غير الحقل مستثناة
         printState: "pending",
-        orderSource: "website",
-        orderSourceLabel: "الموقع",
         notes: customer.notes ?? "",
         ...(clientOrderId ? { clientOrderId } : {}),
       });

@@ -77,12 +77,8 @@ export function AdminGuard({ children }: { children: React.ReactNode }) {
         // تاب جديد من غير دور محفوظ: نثبّت الدور اللي السيرفر رجّعه
         if (!preferred) signInAdmin(role);
 
-        // حماية إضافية لو الدور اتغيّر بعد إنشاء الجلسة: الكاشير ميشوفش غير الطلبات وطلب تليفون
-        if (
-          role === "cashier" &&
-          pathname !== "/dashboard/orders" &&
-          pathname !== "/dashboard/phone-order"
-        ) {
+        // حماية إضافية لو الدور اتغيّر بعد إنشاء الجلسة: الكاشير ميشوفش غير الطلبات
+        if (role === "cashier" && !pathname.startsWith("/dashboard/orders")) {
           router.replace("/dashboard/orders");
         }
       } catch {
