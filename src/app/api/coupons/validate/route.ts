@@ -44,6 +44,7 @@ export async function POST(req: NextRequest) {
         { success: false, error: { code: e.code, message: e.message } },
         { status: e.status },
       );
+    console.error("[POST /api/coupons/validate]", e);
     return serverError();
   }
 }
