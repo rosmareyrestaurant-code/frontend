@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import { useRef, useState } from "react";
-import { Check, Copy, Loader2, ShieldCheck, Upload, X } from "lucide-react";
+import { Check, Copy, Loader2, Upload, X } from "lucide-react";
 import type { PaymentMethod } from "@/types";
 import { IMAGE_UPLOAD } from "@/lib/constants";
 import { VodafoneCashIcon, InstaPayIcon, CashPayIcon } from "./PaymentBrandIcons";
@@ -127,13 +127,6 @@ export default function PaymentMethodPicker({
           );
         })}
       </div>
-
-      {!isWallet && (
-        <p className="flex items-start gap-2 rounded-lg border border-[var(--color-border)] bg-[var(--color-page-background)] px-3 py-2.5 text-[11px] font-semibold leading-relaxed text-[var(--color-text-muted)]">
-          <ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#4F8A57]" />
-          هتدفع كاش للمندوب عند الاستلام — مفيش خطوات إضافية.
-        </p>
-      )}
 
       {isWallet && (
         <div className="space-y-3 rounded-xl border border-[var(--color-border)] bg-[var(--color-page-background)] p-3.5">

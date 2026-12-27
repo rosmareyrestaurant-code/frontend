@@ -4,11 +4,25 @@ import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
-  X, Plus, Minus, Trash2, ShoppingBag, ArrowLeft, ChevronLeft, Check, CheckCircle2, Truck, Banknote,
+  X,
+  Plus,
+  Minus,
+  Trash2,
+  ShoppingBag,
+  ArrowLeft,
+  CheckCircle2,
+  Truck,
+  Banknote,
+  User,
+  Phone,
+  MapPin,
+  Loader2,
 } from "lucide-react";
 import { useShop } from "@/context/ShopContext";
 import { cartItemPreview } from "@/lib/cart-pricing";
 import { useDeliveryQuote } from "@/hooks/useDeliveryQuote";
+import { useDelivery } from "@/context/DeliveryContext";
+import { isFreeDelivery } from "@/lib/free-delivery";
 import {
   readCheckoutDraft,
   writeCheckoutDraft,
@@ -16,483 +30,625 @@ import {
 } from "@/lib/clientStorage";
 import { isOrderingClosedNow, ORDERING_CLOSED_MESSAGE } from "@/lib/cairo-date";
 import { createTempOrderRef } from "@/lib/whatsapp-share";
-import { useEffect, useRef, useState } from "react";
-import { CustomerInfo } from "@/types";
-import CheckoutForm from "./CheckoutForm";
-import OrderReviewStep, { type PaymentSelectionState } from "./OrderReviewStep";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { CustomerInfo, PaymentMethod } from "@/types";
+import PaymentMethodPicker, { PaymentConfig } from "./PaymentMethodPicker";
+import { useStoreToast } from "@/components/common/StoreToast";
 
-/* ─── أنواع الخطوات ─── */
-type Step = "cart" | "checkout" | "review" | "success";
-type Dir  = "forward" | "back";
+type Step = "cart" | "success";
+type Field = "name" | "phone" | "address";
 
-/* ─── بيانات شريط التقدم ─── */
-const STEPS_META: { key: Step; label: string }[] = [
-  { key: "cart",     label: "السلة"  },
-  { key: "checkout", label: "بياناتك" },
-  { key: "review",   label: "تأكيد"  },
-];
-const STEP_INDEX: Record<Step, number> = { cart: 0, checkout: 1, review: 2, success: 3 };
+const emptyForm: CustomerInfo = { name: "", phone: "", address: "", notes: "" };
+const EGY_PHONE = /^01[0125]\d{8}$/;
+
+function normalizeArabic(value: string) {
+  return value
+    .trim()
+    .toLowerCase()
+    .replace(/[أإآ]/g, "ا")
+    .replace(/ة/g, "ه")
+    .replace(/ى/g, "ي")
+    .replace(/\s+/g, " ");
+}
 
 export default function CartDrawer() {
   const router = useRouter();
+  const { showMessage } = useStoreToast();
   const {
-    cart, isCartOpen, setIsCartOpen,
-    updateQuantity, removeFromCart, clearCart,
-    subtotal, couponDiscount,
+    cart,
+    isCartOpen,
+    setIsCartOpen,
+    removeFromCart,
+    updateQuantity,
+    clearCart,
+    subtotal,
+    couponDiscount,
+    cartCount,
+    placeOrderAsync,
+    setCurrentOrder,
   } = useShop();
-  const { isFree: isFreeDelivery, amount: deliveryAmount, label: deliveryLabel } = useDeliveryQuote();
+  const { activeZones, selectedAreaId } = useDelivery();
+  const baseQuote = useDeliveryQuote();
 
-  /* ── حالة الخطوة والأنيميشن ── */
-  const [step, setStep]           = useState<Step>("cart");
-  const [dir, setDir]             = useState<Dir>("forward");
-  const [animKey, setAnimKey]     = useState(0);   // يتغير عند كل انتقال لإعادة الأنيميشن
-  const [customer, setCustomer]   = useState<CustomerInfo | null>(null);
-  const [payment, setPayment]     = useState<PaymentSelectionState>({
-    method: "cash",
-    proofUrl: "",
-    proofPublicId: "",
-  });
-  const [orderRef, setOrderRef]   = useState("");
-  const [resumeReview, setResumeReview] = useState(false);
-  const [orderingClosed, setOrderingClosed] = useState(false);
-  const [orderingClosedMessage, setOrderingClosedMessage] = useState("");
-  const skipPersistRef = useRef(false);
-  const [dragY, setDragY]         = useState(0);
-  const [isDragging, setIsDragging] = useState(false);
-  const touchStartY               = useRef<number | null>(null);
-  const dragYRef                  = useRef(0);
-
-  const handleTouchStart = (e: React.TouchEvent) => {
-    if (window.matchMedia("(min-width: 640px)").matches) return;
-    touchStartY.current = e.touches[0]?.clientY ?? null;
-    dragYRef.current = 0;
-    setIsDragging(true);
-  };
-
-  const handleTouchMove = (e: React.TouchEvent) => {
-    if (touchStartY.current === null) return;
-    const distance = (e.touches[0]?.clientY ?? touchStartY.current) - touchStartY.current;
-    const nextY = distance > 0 ? Math.min(distance, 520) : 0;
-    dragYRef.current = nextY;
-    setDragY(nextY);
-  };
-
-  const handleTouchEnd = () => {
-    if (dragYRef.current >= 120) setIsCartOpen(false);
-    else {
-      setDragY(0);
-      dragYRef.current = 0;
-    }
-    setIsDragging(false);
-    touchStartY.current = null;
-  };
-
-  const handleTouchCancel = () => {
-    setDragY(0);
-    dragYRef.current = 0;
-    setIsDragging(false);
-    touchStartY.current = null;
-  };
-
-  /* ── حالة ظهور/إخفاء الـ Drawer ── */
-  const [isVisible, setIsVisible] = useState(isCartOpen);
-  const [wasOpen, setWasOpen]     = useState(isCartOpen);
-
-  if (isCartOpen !== wasOpen) {
-    setWasOpen(isCartOpen);
-    if (isCartOpen) {
-      setIsVisible(true);
-      setStep("cart");
-      setAnimKey((k) => k + 1);
-      // استئناف آخر مسودة (بيانات العميل + صورة التحويل + مرجع الطلب)
-      const draft = readCheckoutDraft();
-      if (draft) {
-        if (draft.customer) setCustomer(draft.customer);
-        setPayment(draft.payment);
-        setOrderRef(draft.orderRef || createTempOrderRef());
-        setResumeReview(draft.resumeReview);
-        if (draft.resumeReview && draft.customer) setStep("review");
-      }
-    }
-  }
-
-  useEffect(() => {
-    if (!isCartOpen) return;
-    const syncLocal = () => {
-      const closed = isOrderingClosedNow();
-      setOrderingClosed((prev) => prev || closed);
-      if (closed) {
-        setOrderingClosedMessage((prev) => prev || ORDERING_CLOSED_MESSAGE);
-      }
+  const [step, setStep] = useState<Step>("cart");
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [form, setForm] = useState<CustomerInfo>(() => {
+    const draft = readCheckoutDraft();
+    return {
+      name: draft?.customer?.name ?? "",
+      phone: draft?.customer?.phone ?? "",
+      address: draft?.customer?.address ?? "",
+      notes: "",
     };
-    syncLocal();
+  });
+  const [errors, setErrors] = useState<Partial<Record<Field, string>>>({});
+  const [touched, setTouched] = useState<Partial<Record<Field, boolean>>>({});
 
+  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>(() => readCheckoutDraft()?.payment?.method ?? "cash");
+  const [proofUrl, setProofUrl] = useState(() => readCheckoutDraft()?.payment?.proofUrl ?? "");
+  const [proofPublicId, setProofPublicId] = useState(() => readCheckoutDraft()?.payment?.proofPublicId ?? "");
+  const [paymentConfig, setPaymentConfig] = useState<PaymentConfig>({
+    vodafoneCashNumber: "",
+    instapayAccount: "",
+  });
+
+  const [confirmedTotal, setConfirmedTotal] = useState(0);
+  const [orderNumber, setOrderNumber] = useState("");
+  const [accessToken, setAccessToken] = useState("");
+  const [orderRef] = useState(() => {
+    const draft = readCheckoutDraft();
+    if (draft?.orderRef) return draft.orderRef;
+    // لا نولّد قيمة عشوائية أثناء الـ prerender (Date.now/Math.random) — فقط على المتصفح
+    if (typeof window === "undefined") return "";
+    const ref = createTempOrderRef();
+    writeCheckoutDraft({
+      customer: draft?.customer ?? emptyForm,
+      payment: draft?.payment ?? { method: "cash", proofUrl: "", proofPublicId: "" },
+      orderRef: ref,
+      resumeReview: false,
+    });
+    return ref;
+  });
+  const [submitError, setSubmitError] = useState("");
+
+  const contentRef = useRef<HTMLDivElement>(null);
+
+  const closeDrawer = () => {
+    if (isSubmitting) return;
+    setIsCartOpen(false);
+    setStep("cart");
+    setSubmitError("");
+  };
+
+  // حفظ المسودة
+  useEffect(() => {
+    writeCheckoutDraft({
+      customer: form,
+      payment: { method: paymentMethod, proofUrl, proofPublicId },
+      orderRef: orderRef || "",
+      resumeReview: false,
+    });
+  }, [form, paymentMethod, proofUrl, proofPublicId, orderRef]);
+
+  // إعدادات الدفع العامة
+  useEffect(() => {
     let cancelled = false;
     fetch("/api/settings/public", { cache: "no-store" })
       .then((r) => r.json())
       .then((d) => {
         if (cancelled || !d?.success) return;
-        const closed = Boolean(d.data?.orderingClosed) || isOrderingClosedNow();
-        setOrderingClosed(closed);
-        setOrderingClosedMessage(
-          closed
-            ? typeof d.data?.orderingClosedMessage === "string" &&
-              d.data.orderingClosedMessage
-              ? d.data.orderingClosedMessage
-              : ORDERING_CLOSED_MESSAGE
-            : "",
-        );
+        setPaymentConfig({
+          vodafoneCashNumber: d.data?.vodafoneCashNumber ?? "",
+          instapayAccount: d.data?.instapayAccount ?? "",
+        });
       })
-      .catch(() => {
-        syncLocal();
-      });
-
-    const id = window.setInterval(syncLocal, 30_000);
+      .catch(() => {});
     return () => {
       cancelled = true;
-      window.clearInterval(id);
     };
-  }, [isCartOpen, step]);
+  }, []);
 
-  const isClosing = !isCartOpen && isVisible;
+  // مطابقة منطقة من نص العنوان + المنطقة المختارة مسبقاً
+  const matchedAreaId = useMemo(() => {
+    const txt = normalizeArabic(form.address);
+    if (!txt) return "";
+    const matched = activeZones.find((z) => {
+      if (!z.isActive) return false;
+      const name = normalizeArabic(z.name);
+      return !!name && txt.includes(name);
+    });
+    return matched?.id ?? "";
+  }, [form.address, activeZones]);
 
-  useEffect(() => {
-    if (!isClosing) return;
-    const t = setTimeout(() => { setIsVisible(false); setStep("cart"); setCustomer(null); }, 320);
-    return () => clearTimeout(t);
-  }, [isClosing]);
+  const effectiveAreaId = matchedAreaId || selectedAreaId || "";
+  const effectiveZone = activeZones.find((z) => z.id === effectiveAreaId) ?? null;
 
-  /* ── حفظ المسودة تلقائيًا مع أي تغيير ── */
-  useEffect(() => {
-    if (!customer || skipPersistRef.current) return;
-    writeCheckoutDraft({ customer, payment, orderRef, resumeReview });
-  }, [customer, payment, orderRef, resumeReview]);
+  const quote = useMemo(() => {
+    const day = baseQuote.day;
+    const isFree = isFreeDelivery({
+      zones: activeZones,
+      customer: effectiveAreaId ? { areaId: effectiveAreaId } : null,
+      globalDays: baseQuote.globalDays,
+      day,
+    });
+    return { isFree, amount: isFree ? 0 : baseQuote.fee };
+  }, [activeZones, effectiveAreaId, baseQuote.globalDays, baseQuote.day, baseQuote.fee]);
 
-  if (!isVisible) return null;
+  // التوصيل يظهر "يحدد لاحقاً" في كل الحالات إلا حالات التوصيل المجاني (مكان/يوم من الداشبورد)
+  const deliveryFee = quote.isFree ? 0 : 0;
+  const total = Math.max(0, subtotal - couponDiscount) + deliveryFee;
 
-  /* ── التنقل بين الخطوات ── */
-  const goTo = (next: Step, direction: Dir = "forward") => {
-    setDir(direction);
-    setAnimKey((k) => k + 1);
-    setStep(next);
+  const set = (key: Field) => (e: React.ChangeEvent<HTMLInputElement>) => {
+    const v = e.target.value;
+    setForm((p) => ({ ...p, [key]: v }));
+    if (touched[key]) validateField(key, v);
+  };
+  const blur = (key: Field) => () => {
+    setTouched((p) => ({ ...p, [key]: true }));
+    validateField(key, form[key] ?? "");
   };
 
-  /* ── الكلاس المتحرك حسب الاتجاه ── */
-  const stepAnimClass = step === "success"
-    ? "anim-step-success"
-    : dir === "forward" ? "anim-step-forward" : "anim-step-back";
+  const validateField = (key: Field, value: string): string => {
+    let msg = "";
+    if (key === "name" && !value.trim()) msg = "الاسم مطلوب";
+    else if (key === "name" && value.trim().length < 3) msg = "الاسم يجب أن يكون 3 أحرف على الأقل";
+    else if (key === "phone" && !value.trim()) msg = "رقم الهاتف مطلوب";
+    else if (key === "phone" && !EGY_PHONE.test(value.trim())) msg = "رقم مصري غير صحيح (01xxxxxxxxx)";
+    else if (key === "address" && !value.trim()) msg = "العنوان مطلوب للتوصيل";
+    setErrors((p) => ({ ...p, [key]: msg }));
+    return msg;
+  };
 
-  /* ── هل نعرض شريط التقدم؟ ── */
-  const showProgress = step !== "success";
-  const currentStepIdx = STEP_INDEX[step] ?? 0;
+  const validate = (): boolean => {
+    const e: Partial<Record<Field, string>> = {};
+    if (!form.name.trim()) e.name = "الاسم مطلوب";
+    else if (form.name.trim().length < 3) e.name = "الاسم يجب أن يكون 3 أحرف على الأقل";
+    if (!form.phone.trim()) e.phone = "رقم الهاتف مطلوب";
+    else if (!EGY_PHONE.test(form.phone.trim())) e.phone = "رقم مصري غير صحيح (01xxxxxxxxx)";
+    if (!form.address.trim()) e.address = "العنوان مطلوب للتوصيل";
+    setErrors(e);
+    setTouched({ name: true, phone: true, address: true });
+    return Object.keys(e).length === 0;
+  };
+
+  const scrollToTop = () => contentRef.current?.scrollTo({ top: 0, behavior: "smooth" });
+
+  const handleConfirm = async () => {
+    setSubmitError("");
+    if (cart.length === 0) {
+      setSubmitError("السلة فارغة. أضف منتجات أولاً.");
+      return;
+    }
+    if (isOrderingClosedNow()) {
+      setSubmitError(ORDERING_CLOSED_MESSAGE);
+      return;
+    }
+    if (!validate()) {
+      scrollToTop();
+      return;
+    }
+    if ((paymentMethod === "vodafone_cash" || paymentMethod === "instapay") && !proofUrl) {
+      setSubmitError("لازم ترفع صورة إثبات التحويل الأول قبل تأكيد الطلب.");
+      return;
+    }
+
+    setIsSubmitting(true);
+    try {
+      const customer: CustomerInfo = {
+        name: form.name.trim(),
+        phone: form.phone.trim(),
+        address: form.address.trim(),
+        notes: "",
+        ...(effectiveZone ? { areaId: effectiveZone.id, areaName: effectiveZone.name } : {}),
+      };
+      const result = await placeOrderAsync(customer, {
+        method: paymentMethod,
+        proofUrl: proofUrl || undefined,
+        proofPublicId: proofPublicId || undefined,
+      });
+      setCurrentOrder(result.order);
+      setOrderNumber(result.orderNumber);
+      setAccessToken(result.accessToken);
+      setConfirmedTotal(result.order.total);
+
+      clearCheckoutDraft();
+      window.dispatchEvent(new Event("rozmaly:checkout-success"));
+      scrollToTop();
+      setStep("success");
+    } catch (err) {
+      console.error("[CartDrawer]", err);
+      const msg = err instanceof Error ? err.message : "حصل خطأ أثناء إرسال الطلب. حاول مرة أخرى.";
+      setSubmitError(msg);
+      showMessage(msg, "error");
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const goToConfirmation = () => {
+    setIsCartOpen(false);
+    setStep("cart");
+    setSubmitError("");
+    if (accessToken) router.push(`/order-confirmation?id=${encodeURIComponent(accessToken)}`);
+    else router.push("/order-confirmation");
+  };
+
+  const inputCls = (key: Field) =>
+    `w-full rounded-xl border bg-[var(--color-surface)] px-4 py-3 pr-11 text-sm text-white placeholder:text-[var(--color-text-muted)] outline-none transition-all ${
+      errors[key]
+        ? "border-red-500/60 focus:border-red-500"
+        : "border-[var(--color-border)] focus:border-[var(--color-primary)]/70"
+    }`;
+
+  const needsProof = paymentMethod === "vodafone_cash" || paymentMethod === "instapay";
+  const confirmDisabled = isSubmitting || cart.length === 0 || (needsProof && !proofUrl);
+
+  if (!isCartOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 overflow-hidden select-none">
-      {/* خلفية معتمة */}
+    <>
+      {/* Drawer — موبايل: من الأسفل (bottom sheet) | ديسكتوب: من الشمال، بدون حاجب أو قفل للصفحة */}
       <div
-        onClick={() => setIsCartOpen(false)}
-        className={`absolute inset-0 bg-black/80 backdrop-blur-sm ${
-          isClosing ? "anim-backdrop-fade-out" : "anim-backdrop-fade"
-        }`}
-        aria-hidden="true"
-      />
-
-      {/* لوحة الـ Drawer */}
-      <aside className="fixed max-sm:inset-x-0 max-sm:bottom-0 sm:inset-y-0 sm:left-0 z-50 flex pointer-events-none">
-        <div
-          style={{
-            transform: dragY > 0 ? `translateY(${dragY}px)` : undefined,
-            transition: isDragging ? "none" : "transform 280ms cubic-bezier(.16,1,.3,1)",
-          }}
-          className={`w-full sm:w-[440px] max-w-full bg-[var(--color-page-background)] shadow-2xl flex flex-col text-white max-sm:h-[91vh] max-sm:max-h-[94vh] max-sm:rounded-t-[28px] max-sm:border-t max-sm:border-[var(--color-border)] sm:h-full sm:border-r sm:border-[var(--color-border)] overflow-hidden ${
-            isClosing
-              ? "anim-sheet-or-drawer-out pointer-events-none"
-              : "anim-sheet-or-drawer pointer-events-auto"
-          }`}>
-
-          {/* مقبض السحب — الموبايل فقط */}
-          <div
-            onTouchStart={handleTouchStart}
-            onTouchMove={handleTouchMove}
-            onTouchEnd={handleTouchEnd}
-            onTouchCancel={handleTouchCancel}
-            className="mx-auto mt-1 flex h-9 w-20 touch-none items-center justify-center sm:hidden shrink-0"
-            aria-label="اسحب لأسفل لإغلاق السلة"
-          >
-            <span className="h-1.5 w-12 rounded-full bg-[var(--color-on-primary)]" />
-          </div>
-
-          {/* ─── رأس الـ Drawer: العنوان + خطوات الطلب ─── */}
-          {step !== "success" && (
-            <div className="relative shrink-0 px-4 pb-4 pt-2 sm:px-5">
-              <div className="flex items-center gap-3">
-                {/* أيقونة السلة */}
-                <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-[var(--color-primary)] shadow-[0_10px_20px_-10px_rgba(86,98,74,0.75)] sm:h-16 sm:w-16 sm:rounded-[20px]">
-                  <ShoppingBag className="h-6 w-6 text-[var(--color-on-primary)] sm:h-7 sm:w-7" strokeWidth={2} />
-                </div>
-
-                {/* العنوان */}
-                <div className="min-w-0 flex-1 text-center">
-                  <h2 className="truncate text-lg font-black leading-tight text-[var(--color-primary)] sm:text-xl">
-                    {step === "cart"     ? "سلة الطلبات" :
-                     step === "checkout" ? "بيانات التوصيل" :
-                                          "مراجعة الطلب"}
-                  </h2>
-                  <p className="mt-0.5 truncate text-[11px] font-bold text-[var(--color-primary)] sm:text-xs">
-                    {step === "cart" ? "الخطوة الأولى" :
-                     step === "checkout" ? "الخطوة الثانية" : "الخطوة الأخيرة"}
-                  </p>
-                </div>
-
-                {/* زر إغلاق */}
-                <button onClick={() => setIsCartOpen(false)} aria-label="إغلاق"
-                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[var(--color-primary)] bg-[var(--color-primary)] text-[var(--color-on-primary)] shadow-[0_6px_14px_-6px_rgba(86,98,74,0.8)] transition-colors hover:bg-[var(--color-primary-hover)] active:scale-95">
-                  <X className="h-5 w-5 sm:h-6 sm:w-6" strokeWidth={2.6} />
-                </button>
-              </div>
-
-              {/* خطوات الطلب */}
-              {showProgress && (
-                <div className="mt-5 flex items-start">
-                  {STEPS_META.map((s, i) => {
-                    const isActive = i === currentStepIdx;
-                    const isDone   = i < currentStepIdx;
-                    return (
-                      <div key={s.key} className={`flex items-start ${i === STEPS_META.length - 1 ? "flex-none" : "flex-1"}`}>
-                        <div className="flex shrink-0 flex-col items-center gap-1.5">
-                          <div className={`flex h-9 w-9 items-center justify-center rounded-full text-sm font-black transition-all duration-300 ${
-                            isDone || isActive
-                              ? "bg-[var(--color-primary)] text-[var(--color-on-primary)] shadow-[0_8px_16px_-8px_rgba(86,98,74,0.8)]"
-                              : "bg-transparent text-[var(--color-text-muted)]"
-                          }`}>
-                            {isDone ? <Check className="h-4 w-4" strokeWidth={3} /> : i + 1}
-                          </div>
-                          <span className={`whitespace-nowrap text-[11px] font-black leading-none transition-colors duration-300 ${
-                            isDone || isActive ? "text-[var(--color-primary)]" : "text-[var(--color-text-muted)]"
-                          }`}>{s.label}</span>
-                        </div>
-                        {i < STEPS_META.length - 1 && (
-                          <span className={`mx-2 mt-[17px] h-[2px] flex-1 rounded-full transition-colors duration-500 ${
-                            isDone ? "bg-[var(--color-primary)]" : "bg-[var(--color-border)]"
-                          }`} />
-                        )}
-                      </div>
-                    );
-                  })}
-                </div>
+        className="fixed bottom-0 left-0 right-0 z-[70] flex h-[82dvh] max-h-[82dvh] flex-col rounded-t-[22px] border-t border-[var(--color-border)] bg-[var(--color-surface-elevated)] shadow-2xl shadow-black/60 overscroll-contain overflow-hidden sm:top-0 sm:bottom-auto sm:right-auto sm:h-[100dvh] sm:max-h-none sm:w-[420px] sm:max-w-md sm:rounded-none sm:border-r sm:border-t-0"
+        dir="rtl"
+      >
+        {/* مؤشر السحب للموبايل */}
+        <div className="mx-auto mt-2 h-1 w-10 shrink-0 rounded-full bg-[var(--color-border)] sm:hidden" />
+        {/* Header */}
+        <div className="shrink-0 border-b border-[var(--color-border)] bg-[var(--color-surface-elevated)]">
+          <div className="flex items-center justify-between px-5 py-4">
+            <div className="min-w-0 flex-1">
+              <h2 className="text-lg font-bold text-white">
+                {step === "cart" ? "سلة طلباتك" : "تم تأكيد الطلب!"}
+              </h2>
+              {step === "cart" && (
+                <p className="text-xs text-[var(--color-text-muted)] mt-0.5">
+                  {cartCount > 0 ? `${cartCount} وجبة — راجع الطلب وأكّد بياناتك` : "السلة فارغة"}
+                </p>
               )}
-
-              {/* خط فاصل تحت الهيدر */}
-              <span
-                aria-hidden="true"
-                className="absolute inset-x-0 bottom-0 h-px bg-[var(--color-border)]"
-              />
             </div>
-          )}
 
-          {/* ─── محتوى الخطوة (يتحرك) ─── */}
-          <div key={animKey} className={`flex-1 flex flex-col overflow-hidden ${stepAnimClass}`}>
+            {step === "cart" && cart.length > 0 && (
+              <button
+                onClick={clearCart}
+                className="ml-3 text-xs text-[var(--color-text-muted)] hover:text-[var(--color-danger)] transition-colors"
+              >
+                مسح الكل
+              </button>
+            )}
+            <button
+              onClick={closeDrawer}
+              className="mr-2 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[var(--color-surface)] text-[var(--color-text-secondary)] transition-colors hover:bg-[var(--color-border)] hover:text-white"
+              aria-label="إغلاق"
+            >
+              <X className="h-5 w-5" />
+            </button>
+          </div>
+        </div>
 
-            {/* ══ خطوة 1: السلة ══ */}
-            {step === "cart" && (
-              <>
-                {cart.length === 0 ? (
-                  <div className="flex-1 flex flex-col items-center justify-center p-6 text-center">
-                    <div className="h-20 w-20 rounded-2xl border border-[var(--color-primary-hover)] bg-[var(--color-primary)] text-[var(--color-on-primary)] shadow-[0_14px_28px_-14px_rgba(86,98,74,0.9)] flex items-center justify-center mb-4">
-                      <ShoppingBag className="h-10 w-10 stroke-[1.5]" />
-                    </div>
-                    <h3 className="text-lg font-bold text-white mb-1">سلتك فارغة حالياً</h3>
-                    <p className="text-xs sm:text-sm text-[var(--color-text-muted)] max-w-xs mb-6 leading-relaxed">
-                      تصفح قائمة أكلات روزماري اللذيذة وأضف وجباتك المفضلة بضغطة واحدة!
-                    </p>
-                    <Link href="/menu" onClick={() => setIsCartOpen(false)}
-                      className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-[var(--color-primary)] to-[var(--color-primary-hover)] px-5 py-2.5 text-sm font-bold text-white shadow-lg shadow-black/40 hover:scale-105 active:scale-95 transition-all">
-                      <span>تصفح كل الأكلات</span>
-                      <ArrowLeft className="h-4 w-4" />
-                    </Link>
+        {/* Content */}
+        <div ref={contentRef} className="flex-1 overflow-y-auto px-5 py-5">
+
+          {/* ── CART + CHECKOUT (single step) ── */}
+          {step === "cart" && (
+            <>
+              {cart.length === 0 ? (
+                <div className="flex h-full flex-col items-center justify-center gap-4 py-16 text-center">
+                  <div className="flex h-20 w-20 items-center justify-center rounded-2xl bg-[var(--color-surface)] text-[var(--color-text-muted)]">
+                    <ShoppingBag className="h-10 w-10" />
                   </div>
-                ) : (
-                  <>
-                    {/* قائمة الوجبات */}
-                    <div className="flex-1 overflow-y-auto px-4 sm:px-5 py-3 space-y-3 divide-y divide-[var(--color-text-primary)]">
-                      {cart.map((item) => {
-                        const preview = cartItemPreview(item);
-                        return (
-                        <div key={`${item.product.id}-${item.notes ?? ""}-${item.coupon?.code ?? ""}`}
-                          className="pt-3 first:pt-0 flex gap-3.5 items-center">
-                          <div className="relative h-16 w-16 sm:h-18 sm:w-18 rounded-xl overflow-hidden bg-[var(--color-page-background)] shrink-0 border border-[var(--color-border)]">
-                            <Image src={item.product.image} alt={item.product.name}
-                              fill className="object-cover" sizes="72px" />
+                  <div>
+                    <p className="font-bold text-white">السلة فاضية</p>
+                    <p className="mt-1 text-sm text-[var(--color-text-muted)]">ابدأ وأضف منتجاتك الآن!</p>
+                  </div>
+                  <Link
+                    href="/menu"
+                    onClick={() => setIsCartOpen(false)}
+                    className="mt-2 rounded-xl bg-[var(--color-primary)] px-6 py-2.5 text-sm font-bold text-white transition-colors hover:bg-[var(--color-primary-hover)]"
+                  >
+                    تصفح الوجبات
+                  </Link>
+                </div>
+              ) : (
+                <div className="space-y-5">
+
+                  {/* عناصر السلة */}
+                  <ul className="space-y-3">
+                    {cart.map((item, index) => {
+                      const preview = cartItemPreview(item);
+                      const itemKey = `${item.product.id}-${item.sizeId ?? ""}-${(item.addonIds ?? []).join(",")}-${item.notes ?? ""}-${item.coupon?.code ?? ""}-${index}`;
+                      const lineTotal = preview.payable;
+                      return (
+                        <li
+                          key={itemKey}
+                          className="flex gap-3 rounded-xl border border-[var(--color-border)] bg-[var(--color-page-background)] p-3"
+                        >
+                          <div className="relative h-20 w-20 shrink-0 overflow-hidden rounded-lg bg-[var(--color-surface)]">
+                            <Image
+                              src={item.product.image || "/images/logo-rosemary-green.png"}
+                              alt={item.product.name}
+                              fill
+                              className="object-cover"
+                              sizes="80px"
+                            />
                           </div>
-                          <div className="flex-1 min-w-0">
-                            <h4 className="text-sm font-bold text-white truncate mb-1">
-                              {item.product.name}
-                            </h4>
-                            {item.notes && (
-                              <p className="mb-1 text-[11px] text-[var(--color-primary)] bg-[var(--color-primary)]/10 rounded-md px-2 py-0.5 border border-[var(--color-primary)]/20 truncate">
-                                <span className="font-bold text-[var(--color-primary)]">ملاحظة: </span>{item.notes}
-                              </p>
-                            )}
-                            <div className="flex items-baseline gap-1 text-[var(--color-primary)] font-black text-sm mb-1">
-                              <span>{preview.payable}</span>
-                              <span className="text-[10px] text-[var(--color-text-muted)]">ج.م</span>
-                              {item.quantity > 1 && (
-                                <span className="text-[10px] text-[var(--color-text-muted)] font-normal mr-1">
-                                  ({item.product.price} ج.م / للقطعة)
-                                </span>
-                              )}
-                            </div>
-                            {preview.discount > 0 && (
-                              <p className="mb-1 text-[10px] font-bold text-[var(--color-success)]">
-                                {item.coupon?.code} — خصم {preview.discount} ج.م
-                              </p>
-                            )}
-                            <div className="flex items-center gap-2.5">
-                              <div className="inline-flex items-center rounded-lg bg-[var(--color-page-background)] border border-[var(--color-border)] p-0.5">
-                                <button onClick={() => updateQuantity(item.product.id, -1)} aria-label="تقليل"
-                                  className="h-6 w-6 flex items-center justify-center rounded-md hover:bg-[var(--color-page-background)] text-[var(--color-text-muted)] hover:text-white transition-colors">
-                                  <Minus className="h-3 w-3" />
-                                </button>
-                                <span className="px-2.5 text-xs font-black text-white">{item.quantity}</span>
-                                <button onClick={() => updateQuantity(item.product.id, 1)} aria-label="زيادة"
-                                  className="h-6 w-6 flex items-center justify-center rounded-md hover:bg-[var(--color-page-background)] text-[var(--color-text-muted)] hover:text-white transition-colors">
-                                  <Plus className="h-3 w-3" />
-                                </button>
+                          <div className="flex flex-1 flex-col justify-between gap-2">
+                            <div className="flex items-start justify-between gap-2">
+                              <div className="min-w-0">
+                                <h4 className="text-sm font-bold text-white line-clamp-1">{item.product.name}</h4>
+                                <p className="mt-0.5 text-[11px] text-[var(--color-text-muted)]">
+                                  {item.product.price} ج.م
+                                </p>
+                                {item.coupon && (
+                                  <span className="mt-1 inline-flex items-center gap-1 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-[10px] font-bold text-emerald-300">
+                                    كوبون -{item.coupon.discountPercent}%
+                                  </span>
+                                )}
                               </div>
-                              <button onClick={() => removeFromCart(item.product.id)} aria-label="حذف"
-                                className="text-[var(--color-text-muted)] hover:text-[#ff3b30] p-1 transition-colors">
+                              <button
+                                onClick={() => removeFromCart(item.product.id)}
+                                className="shrink-0 text-[var(--color-text-muted)] transition-colors hover:text-[var(--color-danger)]"
+                                aria-label="حذف"
+                              >
                                 <Trash2 className="h-4 w-4" />
                               </button>
                             </div>
+                            <div className="flex items-center justify-between">
+                              <div className="flex items-center gap-2 rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-1 py-0.5">
+                                <button
+                                  onClick={() => updateQuantity(item.product.id, -1)}
+                                  className="flex h-6 w-6 items-center justify-center rounded text-[var(--color-text-secondary)] hover:text-white"
+                                  aria-label="تقليل"
+                                >
+                                  <Minus className="h-3 w-3" />
+                                </button>
+                                <span className="w-5 text-center text-xs font-bold text-white">{item.quantity}</span>
+                                <button
+                                  onClick={() => updateQuantity(item.product.id, 1)}
+                                  className="flex h-6 w-6 items-center justify-center rounded text-[var(--color-text-secondary)] hover:text-white"
+                                  aria-label="زيادة"
+                                >
+                                  <Plus className="h-3 w-3" />
+                                </button>
+                              </div>
+                              <span className="text-sm font-black text-[var(--color-primary)]">
+                                {lineTotal} ج.م
+                              </span>
+                            </div>
                           </div>
-                        </div>
-                        );
-                      })}
-                    </div>
+                        </li>
+                      );
+                    })}
+                  </ul>
 
-                    {/* تذييل السلة */}
-                    <div className="px-4 sm:px-5 py-4 border-t border-[var(--color-border)] bg-[var(--color-page-background)] space-y-3 shrink-0">
-                      <div className="space-y-1.5 text-xs">
-                        <div className="flex justify-between text-[var(--color-text-muted)]">
-                          <span>المجموع الفرعي</span>
-                          <span className="font-bold text-white">{subtotal} ج.م</span>
-                        </div>
-                        {couponDiscount > 0 && (
-                          <div className="flex justify-between text-[var(--color-text-muted)]">
-                            <span>الخصم</span>
-                            <span className="font-bold text-[var(--color-success)]">-{couponDiscount} ج.م</span>
-                          </div>
-                        )}
-                        <div className="flex justify-between text-[var(--color-text-muted)]">
-                          <span>التوصيل</span>
-                          <span className={`font-bold ${isFreeDelivery ? "text-[var(--color-success)]" : "text-white"}`}>{deliveryLabel}</span>
-                        </div>
-                        <div className="flex justify-between text-sm font-black text-white pt-2 border-t border-[var(--color-border)]">
-                          <span>الإجمالي النهائي</span>
-                          <span className="text-[var(--color-primary)] text-lg">{Math.max(0, subtotal - couponDiscount) + deliveryAmount} ج.م</span>
-                        </div>
+                  {/* الإجمالي */}
+                  <div className="rounded-2xl border border-[var(--color-border)] bg-[var(--color-page-background)] p-4 space-y-2">
+                    <div className="flex items-center justify-between text-sm text-[var(--color-text-secondary)]">
+                      <span>المجموع الفرعي</span>
+                      <span className="font-bold text-white">{subtotal} ج.م</span>
+                    </div>
+                    {couponDiscount > 0 && (
+                      <div className="flex items-center justify-between text-sm text-emerald-400">
+                        <span>خصم الكوبون</span>
+                        <span className="font-bold">-{couponDiscount} ج.م</span>
                       </div>
-
-                      {orderingClosed && (
-                        <div className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2.5 text-center text-xs font-bold text-amber-800">
-                          {orderingClosedMessage || "المطعم مغلق حالياً. نستقبل الطلبات من الساعة 11:00 صباحاً حتى 3:00 صباحاً."}
-                        </div>
-                      )}
-
-                      <button
-                        onClick={() => {
-                          if (orderingClosed) return;
-                          goTo("checkout", "forward");
-                        }}
-                        disabled={orderingClosed}
-                        className="w-full py-3.5 rounded-xl bg-gradient-to-r from-[var(--color-primary)] to-[var(--color-primary-hover)] font-bold text-sm text-white shadow-lg shadow-black/50 hover:scale-[1.02] active:scale-95 transition-all flex items-center justify-center gap-2 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:scale-100">
-                        <span>{orderingClosed ? "الطلبات متوقفة حالياً" : "إتمام الطلب"}</span>
-                        {!orderingClosed && <ChevronLeft className="h-4 w-4" />}
-                      </button>
-
-                      <p className="flex items-center justify-center gap-1.5 text-[11px] text-[var(--color-text-secondary)]">
-                        <Banknote className="h-3.5 w-3.5 text-[var(--color-primary)] shrink-0" />
-                        الدفع عند الاستلام
-                      </p>
-
-                      <button
-                        onClick={() => {
-                          if (window.confirm("هل تريد تفريغ السلة بالكامل؟")) {
-                            skipPersistRef.current = true;
-                            clearCart();
-                            clearCheckoutDraft();
-                            setPayment({ method: "cash", proofUrl: "", proofPublicId: "" });
-                            setOrderRef("");
-                            setResumeReview(false);
-                          }
-                        }}
-                        className="w-full py-1.5 text-center text-xs text-[var(--color-text-muted)] hover:text-[var(--color-text-muted)] transition-colors">
-                        تفريغ السلة بالكامل
-                      </button>
+                    )}
+                    <div className="flex items-center justify-between text-sm text-[var(--color-text-secondary)]">
+                      <span className="flex items-center gap-1.5">
+                        <Truck className="h-3.5 w-3.5" /> رسوم التوصيل
+                      </span>
+                      <span className={`font-bold ${quote.isFree ? "text-emerald-400" : "text-white"}`}>
+                        {quote.isFree ? "توصيل مجاني" : "يحدد لاحقاً"}
+                      </span>
                     </div>
-                  </>
-                )}
-              </>
-            )}
+                    <div className="flex items-center justify-between border-t border-[var(--color-border)] pt-3 text-base font-black">
+                      <span className="text-white">الإجمالي</span>
+                      <span className="text-[var(--color-primary)]">{total} ج.م</span>
+                    </div>
+                    {quote.isFree && (
+                      <p className="text-[11px] text-emerald-400/90">تم تطبيق التوصيل المجاني للمنطقة/اليوم المحدد.</p>
+                    )}
+                  </div>
 
-            {/* ══ خطوة 2: فورم البيانات ══ */}
-            {step === "checkout" && (
-              <CheckoutForm
-                initialValues={customer ?? undefined}
-                onBack={() => goTo("cart", "back")}
-                onNext={(info) => {
-                  setCustomer(info);
-                  setOrderRef((prev) => prev || createTempOrderRef());
-                  setResumeReview(false);
-                  skipPersistRef.current = false;
-                  goTo("review", "forward");
-                }}
-              />
-            )}
+                  {/* بيانات العميل */}
+                  <div className="rounded-2xl border border-[var(--color-border)] bg-[var(--color-page-background)] p-4 space-y-3">
+                    <h3 className="text-sm font-bold text-white">بيانات التوصيل</h3>
 
-            {/* ══ خطوة 3: مراجعة وتأكيد ══ */}
-            {step === "review" && customer && (
-              <OrderReviewStep
-                customer={customer}
-                initialPayment={payment}
-                onPaymentChange={setPayment}
-                orderRef={orderRef}
-                onShareStarted={() => setResumeReview(true)}
-                onEditInfo={() => { setResumeReview(false); goTo("checkout", "back"); }}
-                onConfirmed={(result) => {
-                  skipPersistRef.current = true;
-                  clearCheckoutDraft();
-                  setPayment({ method: "cash", proofUrl: "", proofPublicId: "" });
-                  setResumeReview(false);
-                  setIsCartOpen(false);
-                  router.push(`/order-confirmation?id=${encodeURIComponent(result.accessToken)}`);
-                }}
-                onCancelAll={() => { setResumeReview(false); goTo("cart", "back"); }}
-              />
-            )}
+                    <div>
+                      <label className="mb-1.5 block text-xs font-semibold text-[var(--color-text-secondary)]">
+                        الاسم الكامل <span className="text-[var(--color-primary)]">*</span>
+                      </label>
+                      <div className="relative">
+                        <User className="absolute right-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--color-text-muted)]" />
+                        <input
+                          type="text"
+                          value={form.name}
+                          onChange={set("name")}
+                          onBlur={blur("name")}
+                          placeholder="مثال: محمد أحمد"
+                          autoComplete="name"
+                          className={inputCls("name")}
+                        />
+                      </div>
+                      {errors.name && <p className="mt-1 text-[11px] text-red-400">{errors.name}</p>}
+                    </div>
 
-            {/* ══ خطوة 4: نجاح ══ */}
-            {step === "success" && (
-              <div className="flex-1 flex flex-col items-center justify-center p-8 text-center gap-4">
-                <div className="h-20 w-20 rounded-full bg-emerald-500/20 border-2 border-emerald-500/40 text-emerald-400 flex items-center justify-center">
-                  <CheckCircle2 className="h-10 w-10" strokeWidth={1.8} />
-                </div>
-                <div className="space-y-1.5">
-                  <h3 className="text-xl font-black text-white">تم استلام طلبك!</h3>
-                  <p className="inline-flex flex-wrap items-center justify-center gap-1.5 text-sm text-[var(--color-text-muted)] leading-relaxed max-w-[260px] mx-auto">
-                    فريق روزماري بيجهّز وجبتك بكل حب. التوصيل في خلال 30-45 دقيقة
-                    <Truck className="h-4 w-4 shrink-0 text-[var(--color-primary)]" />
+                    <div>
+                      <label className="mb-1.5 block text-xs font-semibold text-[var(--color-text-secondary)]">
+                        رقم الهاتف <span className="text-[var(--color-primary)]">*</span>
+                      </label>
+                      <div className="relative">
+                        <Phone className="absolute right-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--color-text-muted)]" />
+                        <input
+                          type="tel"
+                          value={form.phone}
+                          onChange={set("phone")}
+                          onBlur={blur("phone")}
+                          placeholder="01xxxxxxxxx"
+                          autoComplete="tel"
+                          inputMode="numeric"
+                          dir="ltr"
+                          className={`${inputCls("phone")} text-right`}
+                        />
+                      </div>
+                      {errors.phone && <p className="mt-1 text-[11px] text-red-400">{errors.phone}</p>}
+                    </div>
+
+                    <div>
+                      <label className="mb-1.5 block text-xs font-semibold text-[var(--color-text-secondary)]">
+                        العنوان <span className="text-[var(--color-primary)]">*</span>
+                      </label>
+                      <div className="relative">
+                        <MapPin className="absolute right-3.5 top-3.5 h-4 w-4 text-[var(--color-text-muted)]" />
+                        <input
+                          type="text"
+                          value={form.address}
+                          onChange={set("address")}
+                          onBlur={blur("address")}
+                          placeholder="اكتب العنوان"
+                          autoComplete="street-address"
+                          className={inputCls("address")}
+                        />
+                      </div>
+                      {errors.address && <p className="mt-1 text-[11px] text-red-400">{errors.address}</p>}
+                      {effectiveZone && (
+                        <p className="mt-1.5 text-[11px] text-emerald-400">
+                          المنطقة: {effectiveZone.name}
+                        </p>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* طريقة الدفع */}
+                  <div className="rounded-2xl border border-[var(--color-border)] bg-[var(--color-page-background)] p-4">
+                    <PaymentMethodPicker
+                      method={paymentMethod}
+                      onMethodChange={(m) => {
+                        setPaymentMethod(m);
+                        setSubmitError("");
+                      }}
+                      proofUrl={proofUrl}
+                      onProofChange={(url, publicId) => {
+                        setProofUrl(url);
+                        setProofPublicId(publicId);
+                        if (url) setSubmitError("");
+                      }}
+                      config={paymentConfig}
+                      showMessage={showMessage}
+                      share={{
+                        customerName: form.name || "عميل",
+                        customerPhone: form.phone || "",
+                        orderRef: orderRef || "قيد التأكيد",
+                        amount: total,
+                        whatsappNumber: paymentConfig.vodafoneCashNumber || "201030335920",
+                        onShareStarted: () => showMessage("تم تجهيز صورة إثبات التحويل على واتساب. لو فضلت في المعرض على الموبايل، اختارها من المعرض وأرسلها.", "info"),
+                      }}
+                    />
+                  </div>
+
+                  {submitError && (
+                    <div className="rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-300">
+                      {submitError}
+                    </div>
+                  )}
+
+                  <p className="text-[11px] text-center text-[var(--color-text-muted)]">
+                    بالضغط على تأكيد الطلب أنت توافق على إتمام الطلب بالبيانات المدخلة.
                   </p>
                 </div>
-                <button onClick={() => setIsCartOpen(false)}
-                  className="mt-2 inline-flex items-center gap-2 rounded-xl bg-emerald-500 px-6 py-3 text-sm font-bold text-white hover:bg-emerald-600 active:scale-95 transition-all">
-                  <span>حسناً، شكراً!</span>
-                </button>
+              )}
+            </>
+          )}
+
+          {/* ── SUCCESS ── */}
+          {step === "success" && (
+            <div className="flex flex-col items-center justify-center gap-5 py-10 text-center min-h-full">
+              <div className="relative">
+                <div className="absolute inset-0 rounded-full bg-emerald-500/20 animate-ping" style={{ animationDuration: "1.5s" }} />
+                <div className="relative flex h-24 w-24 items-center justify-center rounded-full bg-emerald-500/15 border-2 border-emerald-500/40 text-emerald-400">
+                  <CheckCircle2 className="h-12 w-12" />
+                </div>
+              </div>
+
+              <div className="space-y-2">
+                <h3 className="text-2xl font-black text-white">تم استلام طلبك!</h3>
+                <p className="text-sm text-[var(--color-text-muted)] leading-relaxed max-w-xs mx-auto">
+                  شكراً ليك! طلبك وصل للمطبخ وهنجهزه بأسرع وقت.
+                </p>
+              </div>
+
+              {orderNumber && (
+                <div className="w-full rounded-2xl border border-[var(--color-primary-border)] bg-[var(--color-primary-soft)] px-4 py-3">
+                  <p className="text-[11px] text-[var(--color-text-muted)] mb-1">رقم الطلب</p>
+                  <p className="text-base font-black text-[var(--color-primary)] font-mono tracking-widest">#{orderNumber}</p>
+                </div>
+              )}
+
+              <div className="w-full rounded-2xl border border-[var(--color-border)] bg-[var(--color-page-background)] p-4 space-y-3 text-right">
+                <div className="flex justify-between text-sm">
+                  <span className="text-[var(--color-text-muted)]">الإجمالي</span>
+                  <span className="font-black text-[var(--color-primary)]">{confirmedTotal} ج.م</span>
+                </div>
+                <div className="flex justify-between text-sm">
+                  <span className="text-[var(--color-text-muted)]">رسوم التوصيل</span>
+                  <span className={`font-bold ${quote.isFree ? "text-emerald-400" : "text-[var(--color-text-secondary)]"}`}>
+                    {quote.isFree ? "توصيل مجاني" : "يحدد لاحقاً"}
+                  </span>
+                </div>
+                <div className="flex justify-between text-sm">
+                  <span className="text-[var(--color-text-muted)]">الدفع</span>
+                  <span className="font-bold text-[var(--color-text-secondary)] flex items-center gap-1.5">
+                    <Banknote className="h-3.5 w-3.5" />
+                    {paymentMethod === "cash" ? "كاش عند الاستلام" : paymentMethod === "vodafone_cash" ? "فودافون كاش" : "InstaPay"}
+                  </span>
+                </div>
+              </div>
+
+              <button
+                onClick={goToConfirmation}
+                className="flex w-full items-center justify-center gap-2 rounded-2xl bg-[var(--color-primary)] px-6 py-4 text-sm font-bold text-white shadow-lg shadow-[var(--color-primary)]/25 transition-all hover:bg-[var(--color-primary-hover)]"
+              >
+                <span>متابعة حالة الطلب</span>
+                <ArrowLeft className="h-4 w-4" />
+              </button>
+            </div>
+          )}
+        </div>
+
+        {/* Footer confirm button (only in cart step with items) */}
+        {step === "cart" && cart.length > 0 && (
+          <div className="shrink-0 border-t border-[var(--color-border)] bg-[var(--color-surface-elevated)] px-5 py-4 space-y-3">
+            {isOrderingClosedNow() && (
+              <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-[11px] text-amber-200 text-center">
+                {ORDERING_CLOSED_MESSAGE}
               </div>
             )}
+            <button
+              onClick={handleConfirm}
+              disabled={confirmDisabled}
+              className="flex w-full items-center justify-center gap-2 rounded-2xl bg-[var(--color-primary)] px-6 py-4 text-sm font-bold text-white shadow-lg shadow-[var(--color-primary)]/20 transition-all hover:bg-[var(--color-primary-hover)] hover:shadow-[var(--color-primary)]/40 active:scale-[0.98] disabled:opacity-60 disabled:cursor-not-allowed"
+            >
+              {isSubmitting ? (
+                <>
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                  <span>جاري تأكيد الطلب...</span>
+                </>
+              ) : (
+                <>
+                  <span>تأكيد الطلب</span>
+                  <span className="font-black">{total} ج.م</span>
+                </>
+              )}
+            </button>
+            {needsProof && !proofUrl && (
+              <p className="text-[11px] text-amber-300 text-center">ارفع صورة إثبات التحويل أولاً لتفعيل التأكيد.</p>
+            )}
+            <p className="text-center text-[11px] text-[var(--color-text-muted)]">
+              الدفع كاش / محفظة / InstaPay — حسب اختيارك
+            </p>
           </div>
-        </div>
-      </aside>
-    </div>
+        )}
+      </div>
+    </>
   );
 }
