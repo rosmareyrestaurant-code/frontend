@@ -3,6 +3,7 @@
  * لا يُعتمد أبداً على الأسعار القادمة من المتصفح.
  */
 import { AppError } from "./api-response";
+import { couponDiscountFor } from "@/lib/coupon-discount";
 import { getCairoDayKey } from "@/lib/cairo-date";
 import { isFreeDelivery } from "@/lib/free-delivery";
 import type { DeliveryDayKey, DeliveryZone } from "@/types/delivery";
@@ -50,7 +51,9 @@ export interface PricingSettings {
 
 export interface PricingCoupon {
   code: string;
-  discountPercent: number;
+  discountType?: "percent" | "fixed";
+  discountPercent?: number;
+  discountAmount?: number;
 }
 
 export interface PricingResult {
@@ -80,6 +83,8 @@ export function computeOrderPricing(
   customer: { areaId?: string; areaName?: string },
   /** خريطة أكواد صالحة — أو كوبون واحد للتوافق مع المسارات القديمة */
   coupons?: Map<string, PricingCoupon> | PricingCoupon,
+  /** كوبون يُطبّق على السلة كلها (من خانة كود الخصم في السلة) */
+  cartCoupon?: PricingCoupon | null,
 ): PricingResult {
   const couponByCode = new Map<string, PricingCoupon>();
   if (coupons instanceof Map) {
@@ -143,11 +148,13 @@ export function computeOrderPricing(
     const itemCoupon = itemCouponCode
       ? couponByCode.get(itemCouponCode)
       : undefined;
-    const itemCouponPercent = itemCoupon?.discountPercent ?? 0;
-    const itemCouponDiscount =
-      itemCoupon && itemCouponPercent > 0
-        ? Math.min(itemTotal, Math.round((itemTotal * itemCouponPercent) / 100))
-        : 0;
+    const itemCouponPercent =
+      itemCoupon?.discountType === "fixed"
+        ? 0
+        : (itemCoupon?.discountPercent ?? 0);
+    const itemCouponDiscount = itemCoupon
+      ? couponDiscountFor(itemCoupon, itemTotal)
+      : 0;
     if (itemCoupon && itemCouponDiscount > 0) appliedCodes.add(itemCoupon.code);
     couponDiscount += itemCouponDiscount;
 
@@ -189,10 +196,24 @@ export function computeOrderPricing(
     deliveryFee = 0;
   }
 
-  // الخصم محسوب على العناصر اللي أدخل العميل معاها الكود فقط — قبل رسوم التوصيل.
+  // كوبون السلة يُطبّق على باقي مبلغ السلة بعد خصم كوبونات المنتجات — قبل رسوم التوصيل.
+  if (cartCoupon) {
+    const cartDiscount = couponDiscountFor(
+      cartCoupon,
+      Math.max(0, subtotal - couponDiscount),
+    );
+    if (cartDiscount > 0) {
+      couponDiscount += cartDiscount;
+      appliedCodes.add(cartCoupon.code);
+    }
+  }
+
   const codes = [...appliedCodes];
+  const singleCoupon = codes.length === 1 ? couponByCode.get(codes[0]) : undefined;
   const couponPercent =
-    codes.length === 1 ? (couponByCode.get(codes[0])?.discountPercent ?? 0) : 0;
+    singleCoupon && singleCoupon.discountType !== "fixed"
+      ? (singleCoupon.discountPercent ?? 0)
+      : 0;
   const total = Math.max(0, subtotal - couponDiscount) + deliveryFee;
   return {
     items,

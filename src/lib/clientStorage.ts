@@ -83,7 +83,8 @@ export function readCoupon(): AppliedCoupon | null {
   if (
     !coupon ||
     typeof coupon.code !== "string" ||
-    !Number.isFinite(coupon.discountPercent)
+    (!Number.isFinite(coupon.discountPercent) &&
+      !Number.isFinite(coupon.discountAmount))
   )
     return null;
   return coupon;

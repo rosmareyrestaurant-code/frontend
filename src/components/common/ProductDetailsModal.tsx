@@ -8,6 +8,7 @@ import { AppliedCoupon, Product, ProductSize } from "@/types";
 // التعديلات بقت جاية من الـ API نفسه
 // import { useCatalogProduct } from "@/hooks/useCatalog";
 import { useStoreToast } from "@/components/common/StoreToast";
+import { couponDiscountFor, couponLabel } from "@/lib/coupon-discount";
 
 interface ProductModalInnerProps {
   product: Product;
@@ -107,7 +108,7 @@ function ProductModalInner({ product: baseProduct, onClose }: ProductModalInnerP
 
   const lineTotal = effectivePrice * quantity;
   const lineDiscount = appliedCoupon
-    ? Math.min(lineTotal, Math.round((lineTotal * appliedCoupon.discountPercent) / 100))
+    ? couponDiscountFor(appliedCoupon, lineTotal)
     : 0;
   const payableLineTotal = lineTotal - lineDiscount;
 
@@ -486,7 +487,7 @@ function ProductModalInner({ product: baseProduct, onClose }: ProductModalInnerP
               <p className="text-[10px] text-[var(--color-text-muted)]">الخصم هيطبّق على المنتج ده فقط.</p>
               {appliedCoupon && (
                 <div className="rounded-lg border border-[var(--color-success)]/30 bg-[var(--color-success)]/10 px-2.5 py-1.5 text-[11px] font-bold text-[var(--color-success)]">
-                  كود {appliedCoupon.code} — خصم {appliedCoupon.discountPercent}%
+                  كود {appliedCoupon.code} — خصم {couponLabel(appliedCoupon)}
                 </div>
               )}
               {couponMessage && (

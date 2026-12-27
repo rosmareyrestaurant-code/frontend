@@ -30,15 +30,25 @@ export async function PATCH(
       return badRequest(parsed.error.issues[0]?.message ?? "بيانات غير صحيحة");
 
     await connectToDatabase();
-    const data = { ...parsed.data };
+    const data: Record<string, unknown> = { ...parsed.data };
     if ("durationDays" in data) {
-      const durationDays = data.durationDays;
+      const durationDays = data.durationDays as number | null | undefined;
       delete data.durationDays;
       Object.assign(data, couponDurationUpdate(durationDays));
     }
+    const unset: Record<string, 1> = {};
+    if (data.discountType === "fixed") {
+      delete data.discountPercent;
+      unset.discountPercent = 1;
+    } else if (data.discountType === "percent") {
+      delete data.discountAmount;
+      unset.discountAmount = 1;
+    }
+    const update: Record<string, unknown> = { $set: data };
+    if (Object.keys(unset).length) update.$unset = unset;
     const updated = await CouponModel.findByIdAndUpdate(
       id,
-      { $set: data },
+      update,
       { new: true, runValidators: true },
     ).lean();
     if (!updated) return notFound("كوبون الخصم غير موجود");

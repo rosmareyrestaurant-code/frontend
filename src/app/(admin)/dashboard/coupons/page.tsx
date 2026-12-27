@@ -13,11 +13,15 @@ import { ActiveBadge } from "@/components/admin/shared/StatusBadge";
 import { useToast } from "@/components/admin/shared/Toast";
 import { useRowSelection } from "@/hooks/useRowSelection";
 import { bulkDelete } from "@/lib/bulk-delete";
+import { couponLabel } from "@/lib/coupon-discount";
 import type { AdminCoupon } from "@/types/admin";
 
 interface CouponForm {
   code: string;
-  discountPercent: number;
+  discountType: "percent" | "fixed";
+  discountPercent: string;
+  discountAmount: string;
+  maxUses: string;
   description: string;
   durationDays: string;
   isActive: boolean;
@@ -25,7 +29,10 @@ interface CouponForm {
 
 const EMPTY_FORM: CouponForm = {
   code: "",
-  discountPercent: 10,
+  discountType: "percent",
+  discountPercent: "10",
+  discountAmount: "",
+  maxUses: "",
   description: "",
   durationDays: "",
   isActive: true,
@@ -77,7 +84,10 @@ export default function CouponsPage() {
     setEditing(coupon);
     setForm({
       code: coupon.code,
-      discountPercent: coupon.discountPercent,
+      discountType: coupon.discountType,
+      discountPercent: coupon.discountPercent ? String(coupon.discountPercent) : "",
+      discountAmount: coupon.discountAmount ? String(coupon.discountAmount) : "",
+      maxUses: coupon.maxUses != null ? String(coupon.maxUses) : "",
       description: coupon.description ?? "",
       durationDays: coupon.durationDays ? String(coupon.durationDays) : "",
       isActive: coupon.isActive,
@@ -91,11 +101,34 @@ export default function CouponsPage() {
       showToast("كود الخصم مطلوب", "error");
       return;
     }
-    const percent = Number(form.discountPercent);
-    if (!Number.isInteger(percent) || percent < 1 || percent > 100) {
-      showToast("نسبة الخصم يجب أن تكون بين 1 و 100", "error");
+
+    let discount: { discountType: "percent"; discountPercent: number } | { discountType: "fixed"; discountAmount: number };
+    if (form.discountType === "fixed") {
+      const amount = Number(form.discountAmount);
+      if (!Number.isFinite(amount) || amount <= 0 || amount > 1_000_000) {
+        showToast("مبلغ الخصم يجب أن يكون أكبر من صفر", "error");
+        return;
+      }
+      discount = { discountType: "fixed", discountAmount: amount };
+    } else {
+      const percent = Number(form.discountPercent);
+      if (!Number.isInteger(percent) || percent < 1 || percent > 100) {
+        showToast("نسبة الخصم يجب أن تكون بين 1 و 100", "error");
+        return;
+      }
+      discount = { discountType: "percent", discountPercent: percent };
+    }
+
+    const rawMaxUses = form.maxUses.trim();
+    const maxUses = rawMaxUses ? Number(rawMaxUses) : null;
+    if (
+      maxUses !== null &&
+      (!Number.isSafeInteger(maxUses) || maxUses < 1)
+    ) {
+      showToast("عدد المستخدمين يجب أن يكون 1 على الأقل", "error");
       return;
     }
+
     const rawDuration = form.durationDays.trim();
     const durationDays = rawDuration ? Number(rawDuration) : null;
     if (
@@ -110,7 +143,8 @@ export default function CouponsPage() {
     try {
       const payload = {
         code,
-        discountPercent: percent,
+        ...discount,
+        maxUses,
         description: form.description.trim() || undefined,
         durationDays,
         isActive: form.isActive,
@@ -200,7 +234,7 @@ export default function CouponsPage() {
             {refreshing && <Loader2 className="h-3.5 w-3.5 animate-spin text-[var(--color-text-muted)]" />}
           </h1>
           <p className="mt-1 text-xs text-[var(--color-text-muted)]">
-            أنشئ كود خصم بنسبة مئوية ومدة اختيارية — يدخله العميل من موديل المنتج ويطبّق على المنتج نفسه
+            أنشئ كود خصم بنسبة مئوية أو مبلغ محدد، مع عدد مستخدمين ومدة اختيارية — يدخله العميل من السلة أو موديل المنتج
           </p>
         </div>
         <button
@@ -264,9 +298,17 @@ export default function CouponsPage() {
               </div>
 
               <div className="mt-4 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface-secondary)] px-3 py-2.5">
-                <p className="text-[10px] text-[var(--color-text-muted)]">نسبة الخصم</p>
+                <p className="text-[10px] text-[var(--color-text-muted)]">
+                  {coupon.discountType === "fixed" ? "مبلغ الخصم" : "نسبة الخصم"}
+                </p>
                 <p className="mt-0.5 text-lg font-black text-[var(--color-primary)]">
-                  {coupon.discountPercent}%
+                  {couponLabel(coupon)}
+                </p>
+                <p className="mt-1 text-[10px] text-[var(--color-text-muted)]">
+                  الاستخدام: {coupon.usedCount}
+                  {coupon.maxUses != null
+                    ? ` / ${coupon.maxUses} مستخدم`
+                    : " (غير محدود)"}
                 </p>
                 {coupon.expiresAt && (
                   <p className="mt-1 text-[10px] text-[var(--color-text-muted)]">
@@ -336,22 +378,86 @@ export default function CouponsPage() {
           </div>
 
           <div className="space-y-1.5">
-            <label htmlFor="coupon-percent" className="text-xs font-bold text-[var(--color-text-muted)]">
-              نسبة الخصم *
-            </label>
-            <div className="relative">
-              <input
-                id="coupon-percent"
-                type="number"
-                min={1}
-                max={100}
-                step={1}
-                value={form.discountPercent}
-                onChange={(e) => setForm((p) => ({ ...p, discountPercent: Number(e.target.value) }))}
-                className="w-full rounded-xl border border-[var(--color-border)] bg-[var(--color-page-background)] px-3 py-2.5 pl-10 text-sm font-bold text-[var(--color-text-primary)] focus:border-[var(--color-primary)] focus:outline-none"
-              />
-              <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm font-bold text-[var(--color-text-muted)]">%</span>
+            <span className="block text-xs font-bold text-[var(--color-text-muted)]">
+              نوع الخصم *
+            </span>
+            <div className="grid grid-cols-2 gap-2">
+              {([["percent", "نسبة مئوية %"], ["fixed", "مبلغ محدد ج.م"]] as const).map(
+                ([type, label]) => (
+                  <button
+                    key={type}
+                    type="button"
+                    onClick={() => setForm((p) => ({ ...p, discountType: type }))}
+                    className={`rounded-xl border px-3 py-2.5 text-xs font-bold transition-colors ${
+                      form.discountType === type
+                        ? "border-[var(--color-primary)] bg-[var(--color-primary-soft)] text-[var(--color-primary)]"
+                        : "border-[var(--color-border)] bg-[var(--color-page-background)] text-[var(--color-text-muted)] hover:text-[var(--color-text-primary)]"
+                    }`}
+                  >
+                    {label}
+                  </button>
+                ),
+              )}
             </div>
+          </div>
+
+          {form.discountType === "percent" ? (
+            <div className="space-y-1.5">
+              <label htmlFor="coupon-percent" className="text-xs font-bold text-[var(--color-text-muted)]">
+                نسبة الخصم *
+              </label>
+              <div className="relative">
+                <input
+                  id="coupon-percent"
+                  type="number"
+                  min={1}
+                  max={100}
+                  step={1}
+                  value={form.discountPercent}
+                  onChange={(e) => setForm((p) => ({ ...p, discountPercent: e.target.value }))}
+                  className="w-full rounded-xl border border-[var(--color-border)] bg-[var(--color-page-background)] px-3 py-2.5 pl-10 text-sm font-bold text-[var(--color-text-primary)] focus:border-[var(--color-primary)] focus:outline-none"
+                />
+                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm font-bold text-[var(--color-text-muted)]">%</span>
+              </div>
+            </div>
+          ) : (
+            <div className="space-y-1.5">
+              <label htmlFor="coupon-amount" className="text-xs font-bold text-[var(--color-text-muted)]">
+                مبلغ الخصم (ج.م) *
+              </label>
+              <div className="relative">
+                <input
+                  id="coupon-amount"
+                  type="number"
+                  min={1}
+                  step="0.01"
+                  value={form.discountAmount}
+                  onChange={(e) => setForm((p) => ({ ...p, discountAmount: e.target.value }))}
+                  placeholder="مثال: 50"
+                  className="w-full rounded-xl border border-[var(--color-border)] bg-[var(--color-page-background)] px-3 py-2.5 pl-12 text-sm font-bold text-[var(--color-text-primary)] focus:border-[var(--color-primary)] focus:outline-none"
+                />
+                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-bold text-[var(--color-text-muted)]">ج.م</span>
+              </div>
+            </div>
+          )}
+
+          <div className="space-y-1.5">
+            <label htmlFor="coupon-max-uses" className="text-xs font-bold text-[var(--color-text-muted)]">
+              عدد المستخدمين المسموح لهم (اختياري)
+            </label>
+            <input
+              id="coupon-max-uses"
+              type="number"
+              min={1}
+              step={1}
+              value={form.maxUses}
+              onChange={(e) => setForm((p) => ({ ...p, maxUses: e.target.value }))}
+              placeholder="اتركه فاضي لو بلا حد (مالانهاية)"
+              className="w-full rounded-xl border border-[var(--color-border)] bg-[var(--color-page-background)] px-3 py-2.5 text-sm font-bold text-[var(--color-text-primary)] focus:border-[var(--color-primary)] focus:outline-none"
+            />
+            <p className="text-[10px] text-[var(--color-text-muted)]">
+              من 1 مستخدم لما تريده — اتركه فاضي لو الكود صالح لعدد غير محدود.
+            </p>
           </div>
 
           <div className="space-y-1.5">

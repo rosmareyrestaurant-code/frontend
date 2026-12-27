@@ -31,6 +31,9 @@ import {
   readCart,
   writeCart,
   clearCartStorage,
+  readCoupon,
+  writeCoupon,
+  clearCouponStorage,
   readFavoriteIds,
   writeFavoriteIds,
   writeLastOrder,
@@ -39,7 +42,11 @@ import {
   writeCurrentOrder,
   clearCurrentOrder,
 } from "@/lib/clientStorage";
-import { cartCouponDiscount } from "@/lib/cart-pricing";
+import {
+  cartCouponDiscount,
+  cartLevelCouponDiscount,
+} from "@/lib/cart-pricing";
+import { couponLabel } from "@/lib/coupon-discount";
 
 /* ─── Re-export CartItem so existing imports still work ─────────────── */
 export type { CartItem };
@@ -68,12 +75,17 @@ interface ShopContextType {
   removeFromCart: (productId: string) => void;
   updateQuantity: (productId: string, delta: number) => void;
   clearCart: () => void;
+  /** كوبون مُطبّق على السلة كلها من خانة «كود الخصم» */
+  cartCoupon: AppliedCoupon | null;
   /** معاينة إجمالية لخصم الكوبونات على عناصر السلة */
   couponDiscount: number;
   /** تحقق فقط — الكوبون يُربط بالمنتج عند إضافته للسلة */
   validateCoupon: (
     code: string,
   ) => Promise<{ ok: boolean; message: string; coupon?: AppliedCoupon }>;
+  /** تطبيق/إزالة كود الخصم على السلة كلها */
+  applyCartCoupon: (code: string) => Promise<{ ok: boolean; message: string }>;
+  clearCartCoupon: () => void;
   toggleFavorite: (product: Product) => void;
   isFavorite: (productId: string) => boolean;
   /** Legacy sync wrapper — dispatches async underneath; kept for compatibility */
@@ -117,9 +129,30 @@ async function fetchProducts(ids: string[]): Promise<Map<string, Product>> {
   }
 }
 
+/** توحيد شكل الكوبون القادم من الـ API أو sessionStorage (القديم نسبي فقط) */
+function normalizeCoupon(raw: {
+  code?: unknown;
+  discountType?: unknown;
+  discountPercent?: unknown;
+  discountAmount?: unknown;
+}): AppliedCoupon | undefined {
+  if (typeof raw?.code !== "string") return undefined;
+  const discountPercent = Number(raw.discountPercent ?? 0);
+  if (raw.discountType !== "fixed" && !Number.isFinite(discountPercent))
+    return undefined;
+  return {
+    code: raw.code.trim().toUpperCase(),
+    discountType: raw.discountType === "fixed" ? "fixed" : "percent",
+    discountPercent: Number.isFinite(discountPercent) ? discountPercent : 0,
+    discountAmount:
+      raw.discountType === "fixed" ? Number(raw.discountAmount ?? 0) : undefined,
+  };
+}
+
 /* ─── Provider ───────────────────────────────────────────────────────── */
 export function ShopProvider({ children }: { children: React.ReactNode }) {
   const [cart, setCart] = useState<CartItem[]>([]);
+  const [cartCoupon, setCartCoupon] = useState<AppliedCoupon | null>(null);
   const [favorites, setFavorites] = useState<Product[]>([]);
   const [deliveryFee, setDeliveryFee] = useState(0);
   const [isCartOpen, setIsCartOpen] = useState(false);
@@ -169,16 +202,7 @@ export function ShopProvider({ children }: { children: React.ReactNode }) {
               const effectiveProduct: Product = size
                 ? { ...product, price: size.price, name: `${product.name} (${size.name})` }
                 : product;
-              const storedCoupon = ref.coupon;
-              const coupon: AppliedCoupon | undefined =
-                storedCoupon &&
-                typeof storedCoupon.code === "string" &&
-                Number.isFinite(storedCoupon.discountPercent)
-                  ? {
-                      code: storedCoupon.code.trim().toUpperCase(),
-                      discountPercent: Number(storedCoupon.discountPercent),
-                    }
-                  : undefined;
+              const coupon = normalizeCoupon(ref.coupon ?? {});
               const item: CartItem = {
                 product: effectiveProduct,
                 quantity: ref.quantity,
@@ -193,6 +217,9 @@ export function ShopProvider({ children }: { children: React.ReactNode }) {
 
           setCart(hydrated);
         }
+
+        // ── كوبون السلة (معاينة محفوظة للجلسة)
+        setCartCoupon(normalizeCoupon(readCoupon() ?? {}) ?? null);
 
         // ── المفضلة
         const favIds: string[] = readFavoriteIds();
@@ -229,6 +256,12 @@ export function ShopProvider({ children }: { children: React.ReactNode }) {
     writeCart(refs);
   }, [cart]);
 
+  /* ── استمرار كوبون السلة في sessionStorage ── */
+  useEffect(() => {
+    if (!writeGuard.current) return;
+    writeCoupon(cartCoupon);
+  }, [cartCoupon]);
+
   /* ── استمرار المفضلة في sessionStorage ── */
   useEffect(() => {
     if (!writeGuard.current) return;
@@ -245,12 +278,7 @@ export function ShopProvider({ children }: { children: React.ReactNode }) {
       coupon?: AppliedCoupon,
     ) => {
       const cleanNotes = notes?.trim() || undefined;
-      const cleanCoupon: AppliedCoupon | undefined = coupon
-        ? {
-            code: coupon.code.trim().toUpperCase(),
-            discountPercent: Number(coupon.discountPercent),
-          }
-        : undefined;
+      const cleanCoupon = normalizeCoupon(coupon ?? {});
       // المنتجات اللي لها أحجام لازم يكون معاها حجم صحيح — وإلا السيرفر بيرفض الطلب.
       // لو مفيش حجم متبعت (زي الإضافة من المفضلة) بنستخدم الحجم الافتراضي.
       const sizes = product.sizes ?? [];
@@ -331,13 +359,13 @@ export function ShopProvider({ children }: { children: React.ReactNode }) {
           };
         }
 
-        const coupon: AppliedCoupon = {
-          code: data.data.code as string,
-          discountPercent: Number(data.data.discountPercent ?? 0),
-        };
+        const coupon = normalizeCoupon(data.data ?? {});
+        if (!coupon) {
+          return { ok: false, message: "كود الخصم غير صالح" };
+        }
         return {
           ok: true,
-          message: `كود ${coupon.code} — خصم ${coupon.discountPercent}% على المنتج ده`,
+          message: `كود ${coupon.code} — خصم ${couponLabel(coupon)} على المنتج ده`,
           coupon,
         };
       } catch {
@@ -347,10 +375,58 @@ export function ShopProvider({ children }: { children: React.ReactNode }) {
     [],
   );
 
+  const clearCartCoupon = useCallback(() => {
+    setCartCoupon(null);
+    clearCouponStorage();
+  }, []);
+
+  const applyCartCoupon = useCallback(
+    async (rawCode: string): Promise<{ ok: boolean; message: string }> => {
+      const code = rawCode.trim().toUpperCase();
+      if (!code) {
+        clearCartCoupon();
+        return { ok: true, message: "تمت إزالة كود الخصم" };
+      }
+
+      try {
+        const res = await fetch("/api/coupons/validate", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ code }),
+        });
+        const data = await res.json();
+        if (!res.ok || !data.success) {
+          setCartCoupon(null);
+          clearCouponStorage();
+          return {
+            ok: false,
+            message: data?.error?.message ?? "كود الخصم غير صالح",
+          };
+        }
+        const coupon = normalizeCoupon(data.data ?? {});
+        if (!coupon) {
+          setCartCoupon(null);
+          clearCouponStorage();
+          return { ok: false, message: "كود الخصم غير صالح" };
+        }
+        setCartCoupon(coupon);
+        writeCoupon(coupon);
+        return {
+          ok: true,
+          message: `تم تطبيق كود ${coupon.code} — خصم ${couponLabel(coupon)} على السلة`,
+        };
+      } catch {
+        return { ok: false, message: "تعذّر التحقق من كود الخصم، حاول مرة أخرى" };
+      }
+    },
+    [clearCartCoupon],
+  );
+
   const clearCart = useCallback(() => {
     setCart([]);
     clearCartStorage();
-  }, []);
+    clearCartCoupon();
+  }, [clearCartCoupon]);
 
   /* ─── Favorites ops ──────────────────────────────────────────────── */
   const toggleFavorite = useCallback((product: Product) => {
@@ -374,16 +450,23 @@ export function ShopProvider({ children }: { children: React.ReactNode }) {
   );
   const appliedCoupons = [
     ...new Map(
-      cart
-        .filter((item) => !!item.coupon)
-        .map((item) => [item.coupon!.code, item.coupon!] as const),
+      [
+        ...cart.filter((item) => !!item.coupon).map((item) => item.coupon!),
+        ...(cartCoupon ? [cartCoupon] : []),
+      ].map((coupon) => [coupon.code, coupon] as const),
     ).values(),
   ];
   const couponCodeSummary = appliedCoupons.map((c) => c.code).join(", ") || undefined;
+  const singleCoupon = appliedCoupons.length === 1 ? appliedCoupons[0] : undefined;
   const couponPercentSummary =
-    appliedCoupons.length === 1 ? (appliedCoupons[0]?.discountPercent ?? 0) : 0;
+    singleCoupon && singleCoupon.discountType !== "fixed"
+      ? (singleCoupon.discountPercent ?? 0)
+      : 0;
   // نفس معادلة السيرفر بالضبط — المعاينة فقط، والإجمالي النهائي يُعاد من /api/orders
-  const couponDiscount = cartCouponDiscount(cart);
+  const itemCouponDiscount = cartCouponDiscount(cart);
+  const couponDiscount =
+    itemCouponDiscount +
+    cartLevelCouponDiscount(cartCoupon, itemCouponDiscount, subtotal);
   const total = Math.max(0, subtotal - couponDiscount) + deliveryFee;
 
   /* ─── placeOrderAsync: يُرسل للـ API ─────────────────────────────── */
@@ -433,6 +516,7 @@ export function ShopProvider({ children }: { children: React.ReactNode }) {
             paymentProofUrl: payment?.proofUrl,
             paymentProofPublicId: payment?.proofPublicId,
             clientOrderId: clientOrderIdRef.current,
+            ...(cartCoupon?.code ? { couponCode: cartCoupon.code } : {}),
           }),
         });
         const data = await res.json();
@@ -489,6 +573,7 @@ export function ShopProvider({ children }: { children: React.ReactNode }) {
       couponCodeSummary,
       couponPercentSummary,
       couponDiscount,
+      cartCoupon,
       clearCart,
       setCurrentOrderPersisted,
     ],
@@ -546,8 +631,11 @@ export function ShopProvider({ children }: { children: React.ReactNode }) {
     removeFromCart,
     updateQuantity,
     clearCart,
+    cartCoupon,
     couponDiscount,
     validateCoupon,
+    applyCartCoupon,
+    clearCartCoupon,
     toggleFavorite,
     isFavorite,
     placeOrder,
@@ -562,7 +650,7 @@ export function ShopProvider({ children }: { children: React.ReactNode }) {
   /* إخفاء اختلاف الـ hydration: نُظهر حالة فارغة قبل اكتمال القراءة */
   if (!isLoaded) {
     return (
-      <ShopContext.Provider value={{ ...value, cart: [], favorites: [], cartCount: 0, favoritesCount: 0, subtotal: 0, total: 0, deliveryFee: 0, couponDiscount: 0 }}>
+      <ShopContext.Provider value={{ ...value, cart: [], favorites: [], cartCount: 0, favoritesCount: 0, subtotal: 0, total: 0, deliveryFee: 0, cartCoupon: null, couponDiscount: 0 }}>
         {children}
       </ShopContext.Provider>
     );

@@ -5,7 +5,7 @@
  */
 import { NextRequest } from "next/server";
 import { connectToDatabase } from "@/lib/mongodb";
-import { findUsableCoupon } from "@/lib/coupons";
+import { COUPON_INVALID_MESSAGE, findUsableCoupon } from "@/lib/coupons";
 import {
   success,
   badRequest,
@@ -29,12 +29,14 @@ export async function POST(req: NextRequest) {
 
     await connectToDatabase();
     const coupon = await findUsableCoupon(parsed.data.code);
-    if (!coupon)
-      return badRequest("كود الخصم غير صالح أو منتهي", "COUPON_INVALID");
+    if (!coupon) return badRequest(COUPON_INVALID_MESSAGE, "COUPON_INVALID");
 
     return success({
       code: coupon.code,
+      discountType: coupon.discountType,
       discountPercent: coupon.discountPercent,
+      discountAmount: coupon.discountAmount ?? 0,
+      maxUses: coupon.maxUses ?? null,
     });
   } catch (e) {
     if (e instanceof AppError)

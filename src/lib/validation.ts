@@ -215,25 +215,77 @@ const durationDaysSchema = z
   .nullable()
   .optional();
 
-const baseCouponFields = {
-  code: couponCodeSchema,
-  discountPercent: z
-    .number()
-    .int("نسبة الخصم يجب أن تكون رقماً صحيحاً")
-    .min(1, "نسبة الخصم يجب أن تكون 1 على الأقل")
-    .max(100, "نسبة الخصم لا يمكن أن تتجاوز 100"),
-  description: z.string().trim().max(200).optional(),
-  isActive: z.boolean(),
-  durationDays: durationDaysSchema,
-};
+const couponPercentSchema = z
+  .number()
+  .int("نسبة الخصم يجب أن تكون رقماً صحيحاً")
+  .min(1, "نسبة الخصم يجب أن تكون 1 على الأقل")
+  .max(100, "نسبة الخصم لا يمكن أن تتجاوز 100");
 
-export const createCouponSchema = z.object({
-  ...baseCouponFields,
-  description: z.string().trim().max(200).optional().default(""),
-  isActive: z.boolean().default(true),
-  durationDays: durationDaysSchema.default(null),
-});
-export const updateCouponSchema = z.object(baseCouponFields).partial();
+const couponAmountSchema = z
+  .number()
+  .positive("مبلغ الخصم يجب أن يكون أكبر من صفر")
+  .max(1_000_000, "مبلغ الخصم كبير جداً");
+
+/** عدد المستخدمين/المرات المسموحة — null تعني غير محدود (مالانهاية) */
+const couponMaxUsesSchema = z
+  .number()
+  .int("عدد المستخدمين يجب أن يكون رقماً صحيحاً")
+  .min(1, "عدد المستخدمين يجب أن يكون 1 على الأقل")
+  .nullable()
+  .optional();
+
+function checkCouponDiscount(
+  data: {
+    discountType?: "percent" | "fixed";
+    discountPercent?: number;
+    discountAmount?: number;
+  },
+  ctx: z.RefinementCtx,
+  require: boolean,
+) {
+  if ((data.discountType ?? "percent") === "fixed") {
+    if (data.discountAmount === undefined && require) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["discountAmount"],
+        message: "مبلغ الخصم مطلوب",
+      });
+    }
+  } else if (data.discountPercent === undefined && require) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["discountPercent"],
+      message: "نسبة الخصم مطلوبة",
+    });
+  }
+}
+
+export const createCouponSchema = z
+  .object({
+    code: couponCodeSchema,
+    discountType: z.enum(["percent", "fixed"]).default("percent"),
+    discountPercent: couponPercentSchema.optional(),
+    discountAmount: couponAmountSchema.optional(),
+    maxUses: couponMaxUsesSchema,
+    description: z.string().trim().max(200).optional().default(""),
+    isActive: z.boolean().default(true),
+    durationDays: durationDaysSchema.default(null),
+  })
+  .superRefine((data, ctx) => checkCouponDiscount(data, ctx, true));
+
+export const updateCouponSchema = z
+  .object({
+    code: couponCodeSchema.optional(),
+    discountType: z.enum(["percent", "fixed"]).optional(),
+    discountPercent: couponPercentSchema.optional(),
+    discountAmount: couponAmountSchema.optional(),
+    maxUses: couponMaxUsesSchema,
+    description: z.string().trim().max(200).optional(),
+    isActive: z.boolean().optional(),
+    durationDays: durationDaysSchema,
+  })
+  .superRefine((data, ctx) => checkCouponDiscount(data, ctx, false));
+
 export const validateCouponSchema = z.object({ code: couponCodeSchema });
 
 /* ─── العميل والطلب ──────────────────────────────────────────────── */
@@ -279,6 +331,15 @@ export const createOrderSchema = z.object({
   clientOrderId: z.string().trim().min(8, "معرّف الطلب غير صالح").max(80, "معرّف الطلب غير صالح").optional(),
   /** حقل قديم للتوافق مع العملاء القدامى — العملاء الجدد يرسلون الكود داخل كل منتج */
   couponCode: z.string().trim().max(30).optional(),
+});
+
+/** إنشاء طلب تليفون من لوحة الكاشير (يتطلب جلسة موظف) */
+export const createPhoneOrderSchema = z.object({
+  items: z.array(orderItemInputSchema).min(1, "السلة فاضية"),
+  customer: customerInfoSchema,
+  paymentMethod: z.enum(["cash", "vodafone_cash", "instapay"]).default("cash"),
+  couponCode: z.string().trim().max(30).optional(),
+  clientOrderId: z.string().trim().min(8, "معرّف الطلب غير صالح").max(80, "معرّف الطلب غير صالح"),
 });
 
 /* ─── إدارة الطلبات ──────────────────────────────────────────────── */
@@ -356,6 +417,20 @@ export const printResultSchema = z.object({
   (d) => d.copy !== undefined || d.status !== undefined,
   "يجب تحديد copy أو status",
 );
+
+export const cashierInboxDecisionSchema = z.object({
+  orderId: z.string().trim().min(1, "معرّف الطلب مطلوب"),
+  action: z.enum(["accept", "reject"]),
+});
+
+export const cashierInboxReopenSchema = z.object({
+  orderId: z.string().trim().min(1, "معرّف الطلب مطلوب"),
+});
+
+export const cashierInboxAckAlertSchema = z.object({
+  orderId: z.string().trim().min(1, "معرّف الطلب مطلوب"),
+  windowIndex: z.union([z.literal(0), z.literal(1), z.literal(2), z.literal(3)]),
+});
 
 /* ─── المصادقة ───────────────────────────────────────────────────── */
 export const adminLoginSchema = z.object({

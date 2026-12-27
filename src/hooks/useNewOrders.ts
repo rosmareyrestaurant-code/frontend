@@ -132,12 +132,8 @@ export function useNewOrders() {
       setActiveCount(d.data.activeCount ?? 0);
 
       if (orders.length > 0) {
-        setNotifications((prev) => {
-          const seen = new Set(prev.map((n) => n.id));
-          return [...orders.filter((n) => !seen.has(n.id)), ...prev].slice(0, 20);
-        });
-        setUnreadCount((count) => count + orders.length);
-        if (soundEnabledRef.current) playOrderChime();
+        // IncomingOrderAlerts هو المسؤول عن صوت/تنبيه الطلبات الجديدة.
+        // نُبقي حدث التحديث والعدادات حتى لا تتعطل صفحة الطلبات/الطباعة التلقائية.
         window.dispatchEvent(new CustomEvent(NEW_ORDERS_EVENT, { detail: orders }));
       }
     } catch {

@@ -2,14 +2,13 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import {
   X,
   Plus,
   Minus,
   Trash2,
   ShoppingBag,
-  ArrowLeft,
+  TicketPercent,
   CheckCircle2,
   Truck,
   Banknote,
@@ -20,6 +19,7 @@ import {
 } from "lucide-react";
 import { useShop } from "@/context/ShopContext";
 import { cartItemPreview } from "@/lib/cart-pricing";
+import { couponLabel } from "@/lib/coupon-discount";
 import { useDeliveryQuote } from "@/hooks/useDeliveryQuote";
 import { useDelivery } from "@/context/DeliveryContext";
 import { isFreeDelivery } from "@/lib/free-delivery";
@@ -52,7 +52,6 @@ function normalizeArabic(value: string) {
 }
 
 export default function CartDrawer() {
-  const router = useRouter();
   const { showMessage } = useStoreToast();
   const {
     cart,
@@ -63,6 +62,9 @@ export default function CartDrawer() {
     clearCart,
     subtotal,
     couponDiscount,
+    cartCoupon,
+    applyCartCoupon,
+    clearCartCoupon,
     cartCount,
     placeOrderAsync,
     setCurrentOrder,
@@ -92,9 +94,13 @@ export default function CartDrawer() {
     instapayAccount: "",
   });
 
+  const [couponInput, setCouponInput] = useState("");
+  const [couponLoading, setCouponLoading] = useState(false);
+  const [couponMessage, setCouponMessage] = useState("");
+  const [couponOk, setCouponOk] = useState(false);
+
   const [confirmedTotal, setConfirmedTotal] = useState(0);
   const [orderNumber, setOrderNumber] = useState("");
-  const [accessToken, setAccessToken] = useState("");
   const [orderRef] = useState(() => {
     const draft = readCheckoutDraft();
     if (draft?.orderRef) return draft.orderRef;
@@ -248,7 +254,6 @@ export default function CartDrawer() {
       });
       setCurrentOrder(result.order);
       setOrderNumber(result.orderNumber);
-      setAccessToken(result.accessToken);
       setConfirmedTotal(result.order.total);
 
       clearCheckoutDraft();
@@ -265,12 +270,20 @@ export default function CartDrawer() {
     }
   };
 
-  const goToConfirmation = () => {
-    setIsCartOpen(false);
-    setStep("cart");
-    setSubmitError("");
-    if (accessToken) router.push(`/order-confirmation?id=${encodeURIComponent(accessToken)}`);
-    else router.push("/order-confirmation");
+  const handleApplyCoupon = async () => {
+    const typed = couponInput.trim().toUpperCase();
+    if (!typed) {
+      clearCartCoupon();
+      setCouponMessage("");
+      setCouponOk(false);
+      return;
+    }
+    setCouponLoading(true);
+    const result = await applyCartCoupon(typed);
+    setCouponLoading(false);
+    setCouponOk(result.ok);
+    setCouponMessage(result.message);
+    if (result.ok) setCouponInput(typed);
   };
 
   const inputCls = (key: Field) =>
@@ -310,7 +323,12 @@ export default function CartDrawer() {
 
             {step === "cart" && cart.length > 0 && (
               <button
-                onClick={clearCart}
+                onClick={() => {
+                  clearCart();
+                  setCouponInput("");
+                  setCouponMessage("");
+                  setCouponOk(false);
+                }}
                 className="ml-3 text-xs text-[var(--color-text-muted)] hover:text-[var(--color-danger)] transition-colors"
               >
                 مسح الكل
@@ -381,7 +399,7 @@ export default function CartDrawer() {
                                 </p>
                                 {item.coupon && (
                                   <span className="mt-1 inline-flex items-center gap-1 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-[10px] font-bold text-emerald-300">
-                                    كوبون -{item.coupon.discountPercent}%
+                                    كوبون -{couponLabel(item.coupon)}
                                   </span>
                                 )}
                               </div>
@@ -421,6 +439,62 @@ export default function CartDrawer() {
                     })}
                   </ul>
 
+                  {/* كود الخصم على السلة */}
+                  <div className="rounded-2xl border border-[var(--color-border)] bg-[var(--color-page-background)] p-4 space-y-2">
+                    <label
+                      htmlFor="cart-coupon"
+                      className="flex items-center gap-1.5 text-xs font-bold text-[var(--color-text-secondary)]"
+                    >
+                      <TicketPercent className="h-3.5 w-3.5 text-[var(--color-primary)]" />
+                      كود الخصم (اختياري)
+                    </label>
+                    <div className="flex gap-2">
+                      <input
+                        id="cart-coupon"
+                        value={couponInput}
+                        onChange={(e) => {
+                          setCouponInput(e.target.value.toUpperCase());
+                          setCouponMessage("");
+                        }}
+                        dir="ltr"
+                        maxLength={30}
+                        placeholder="اكتب كود الخصم"
+                        className="min-w-0 flex-1 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2.5 text-sm font-bold uppercase tracking-wider text-white placeholder:text-[var(--color-text-muted)] placeholder:normal-case placeholder:tracking-normal focus:border-[var(--color-primary)] focus:outline-none"
+                      />
+                      <button
+                        type="button"
+                        onClick={handleApplyCoupon}
+                        disabled={couponLoading}
+                        className="shrink-0 rounded-xl border border-[var(--color-primary-border)] bg-[var(--color-primary)] px-4 py-2.5 text-xs font-bold text-white transition-opacity hover:opacity-90 disabled:opacity-60"
+                      >
+                        {couponLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : "تطبيق"}
+                      </button>
+                    </div>
+                    {cartCoupon && (
+                      <div className="flex items-center justify-between rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1.5 text-[11px] font-bold text-emerald-300">
+                        <span>
+                          كود {cartCoupon.code} — خصم {couponLabel(cartCoupon)}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            clearCartCoupon();
+                            setCouponInput("");
+                            setCouponMessage("");
+                          }}
+                          className="text-[10px] underline underline-offset-2 hover:text-white"
+                        >
+                          إزالة
+                        </button>
+                      </div>
+                    )}
+                    {couponMessage && (
+                      <p className={`text-[10px] font-semibold ${couponOk ? "text-emerald-400" : "text-red-400"}`}>
+                        {couponMessage}
+                      </p>
+                    )}
+                  </div>
+
                   {/* الإجمالي */}
                   <div className="rounded-2xl border border-[var(--color-border)] bg-[var(--color-page-background)] p-4 space-y-2">
                     <div className="flex items-center justify-between text-sm text-[var(--color-text-secondary)]">
@@ -429,7 +503,20 @@ export default function CartDrawer() {
                     </div>
                     {couponDiscount > 0 && (
                       <div className="flex items-center justify-between text-sm text-emerald-400">
-                        <span>خصم الكوبون</span>
+                        <span>
+                          خصم الكوبون
+                          {(() => {
+                            const codes = [
+                              ...new Set(
+                                [
+                                  ...cart.map((item) => item.coupon?.code),
+                                  cartCoupon?.code,
+                                ].filter((c): c is string => !!c),
+                              ),
+                            ];
+                            return codes.length ? ` (${codes.join(", ")})` : "";
+                          })()}
+                        </span>
                         <span className="font-bold">-{couponDiscount} ج.م</span>
                       </div>
                     )}
@@ -604,13 +691,6 @@ export default function CartDrawer() {
                 </div>
               </div>
 
-              <button
-                onClick={goToConfirmation}
-                className="flex w-full items-center justify-center gap-2 rounded-2xl bg-[var(--color-primary)] px-6 py-4 text-sm font-bold text-white shadow-lg shadow-[var(--color-primary)]/25 transition-all hover:bg-[var(--color-primary-hover)]"
-              >
-                <span>متابعة حالة الطلب</span>
-                <ArrowLeft className="h-4 w-4" />
-              </button>
             </div>
           )}
         </div>

@@ -14,6 +14,7 @@ const DEFAULT_AVATAR = "/images/admin/admin-avatar.png";
 const PAGE_TITLES: Record<string, string> = {
   "/dashboard":            "الرئيسية",
   "/dashboard/orders":     "إدارة الطلبات",
+  "/dashboard/phone-order": "إضافة طلب",
   "/dashboard/products":   "إدارة المنتجات",
   "/dashboard/categories": "إدارة التصنيفات",
   "/dashboard/banners":    "إدارة البنرات",

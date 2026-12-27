@@ -162,7 +162,10 @@ export interface OrderItemSnapshot {
 /** كوبون مُتحقق منه ومحفوظ في جلسة العميل للمعاينة فقط */
 export interface AppliedCoupon {
   code: string;
+  /** افتراضي "percent" للتوافق مع الكوبونات القديمة المحفوظة */
+  discountType?: "percent" | "fixed";
   discountPercent: number;
+  discountAmount?: number;
 }
 
 /** الطلب كما يراه العميل من الـ Public API (بيانات محدودة) */

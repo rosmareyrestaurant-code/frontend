@@ -4,7 +4,7 @@ import { ProductModel } from "@/models/Product";
 import { OrderModel } from "@/models/Order";
 import { StoreSettingsModel } from "@/models/StoreSettings";
 import { DeliveryZoneModel } from "@/models/DeliveryZone";
-import { findUsableCoupon } from "@/lib/coupons";
+import { releaseCoupons, reserveCoupons } from "@/lib/coupons";
 import {
   success,
   badRequest,
@@ -138,7 +138,7 @@ export async function POST(req: NextRequest) {
       couponCode,
     } = parsed.data;
     clientOrderIdForDedup = clientOrderId;
-    // كل كوبون مرتبط بمنتج — والحقل القديم يفضل شغال للعملاء القدامى فقط
+    // أكواد كوبونات المنتجات + كود السلة العام (الحقل القديم couponCode بقى مستخدم لسلة العميل)
     const itemCouponCodes = [
       ...new Set(
         cartItems
@@ -146,12 +146,10 @@ export async function POST(req: NextRequest) {
           .filter((code): code is string => !!code),
       ),
     ];
-    const legacyCouponCode = couponCode?.trim().toUpperCase();
-    const couponCodesToCheck = itemCouponCodes.length
-      ? itemCouponCodes
-      : legacyCouponCode
-        ? [legacyCouponCode]
-        : [];
+    const cartCouponCode = couponCode?.trim().toUpperCase();
+    const couponCodesToCheck = [
+      ...new Set([...itemCouponCodes, ...(cartCouponCode ? [cartCouponCode] : [])]),
+    ];
 
     // التحويل الإلكتروني لازم يكون معاه صورة إثبات
     if (paymentMethod !== "cash" && !paymentProofUrl) {
@@ -173,6 +171,7 @@ export async function POST(req: NextRequest) {
           return { order: existing as unknown as LeanOrder, isNew: false };
         }
       }
+
 
       // جلب إعدادات المتجر (رسوم التوصيل والحد الأدنى وأيام التوصيل المجاني العامة)
       const settingsDoc = await StoreSettingsModel.findOne().lean();
@@ -210,67 +209,62 @@ export async function POST(req: NextRequest) {
       // جلب مناطق التوصيل للتحقق من التوصيل المجاني
       const zones = await DeliveryZoneModel.find({ isActive: true }).lean();
 
-      // التحقق من كل كوبون في قاعدة البيانات — النسبة لا تُؤخذ من المتصفح
-      const checkedCoupons = await Promise.all(
-        couponCodesToCheck.map((code) => findUsableCoupon(code)),
-      );
-      if (checkedCoupons.some((coupon) => !coupon)) {
-        throw new AppError(
-          "COUPON_INVALID",
-          "كود الخصم غير صالح أو منتهي",
-          400,
+      // حجز استخدام كل كوبون ذرياً قبل إنشاء الطلب — الخصم لا يُؤخذ من المتصفح
+      const couponsByCode = couponCodesToCheck.length
+        ? await reserveCoupons(couponCodesToCheck)
+        : new Map<string, PricingCoupon>();
+
+      try {
+        // حساب الأسعار على السيرفر
+        const pricing = computeOrderPricing(
+          cartItems,
+          productsById,
+          settings,
+          zones as Parameters<typeof computeOrderPricing>[3],
+          customer,
+          couponsByCode,
+          cartCouponCode ? couponsByCode.get(cartCouponCode) : null,
         );
+
+        // إنشاء الطلب
+        const orderNumber = generateOrderNumber();
+        const accessToken = generateAccessToken();
+
+        const created = await OrderModel.create({
+          orderNumber,
+          accessToken,
+          customerName: customer.name,
+          customerPhone: customer.phone,
+          customerAddress: customer.address,
+          area: customer.areaName ?? customer.areaId ?? "",
+          items: pricing.items,
+          subtotal: pricing.subtotal,
+          deliveryFee: pricing.deliveryFee,
+          discount: pricing.discount,
+          couponCode: pricing.couponCode,
+          couponPercent: pricing.couponPercent,
+          couponDiscount: pricing.couponDiscount,
+          total: pricing.total,
+          paymentMethod,
+          paymentProofUrl: paymentMethod === "cash" ? "" : paymentProofUrl ?? "",
+          paymentProofPublicId: paymentMethod === "cash" ? "" : paymentProofPublicId ?? "",
+          transactionReference:
+            paymentMethod === "cash" ? "" : transactionReference ?? "",
+          // حالة الدفع بتتحدد هنا فقط — أي paymentStatus/isPaid قادم من المتصفح بيتجاهل
+          paymentStatus: "pending",
+          // يدخل الطابور فوراً للطباعة التلقائية (نسخة مطبخ + كاشير)
+          printState: "pending",
+          orderSource: "website",
+          orderSourceLabel: "الموقع",
+          notes: customer.notes ?? "",
+          ...(clientOrderId ? { clientOrderId } : {}),
+        });
+
+        return { order: created as unknown as LeanOrder, isNew: true };
+      } catch (e) {
+        await releaseCoupons([...couponsByCode.keys()]);
+        throw e;
       }
-      const couponsByCode = new Map<string, PricingCoupon>(
-        (checkedCoupons as PricingCoupon[]).map((coupon) => [
-          coupon.code,
-          { code: coupon.code, discountPercent: coupon.discountPercent },
-        ]),
-      );
-
-      // حساب الأسعار على السيرفر
-      const pricing = computeOrderPricing(
-        cartItems,
-        productsById,
-        settings,
-        zones as Parameters<typeof computeOrderPricing>[3],
-        customer,
-        couponsByCode,
-      );
-
-      // إنشاء الطلب
-      const orderNumber = generateOrderNumber();
-      const accessToken = generateAccessToken();
-
-      const created = await OrderModel.create({
-        orderNumber,
-        accessToken,
-        customerName: customer.name,
-        customerPhone: customer.phone,
-        customerAddress: customer.address,
-        area: customer.areaName ?? customer.areaId ?? "",
-        items: pricing.items,
-        subtotal: pricing.subtotal,
-        deliveryFee: pricing.deliveryFee,
-        discount: pricing.discount,
-        couponCode: pricing.couponCode,
-        couponPercent: pricing.couponPercent,
-        couponDiscount: pricing.couponDiscount,
-        total: pricing.total,
-        paymentMethod,
-        paymentProofUrl: paymentMethod === "cash" ? "" : paymentProofUrl ?? "",
-        paymentProofPublicId: paymentMethod === "cash" ? "" : paymentProofPublicId ?? "",
-        transactionReference:
-          paymentMethod === "cash" ? "" : transactionReference ?? "",
-        // حالة الدفع بتتحدد هنا فقط — أي paymentStatus/isPaid قادم من المتصفح بيتجاهل
-        paymentStatus: "pending",
-        // الطابور بيستقبل الطلبات الجديدة فقط — الطلبات القديمة من غير الحقل مستثناة
-        printState: "pending",
-        notes: customer.notes ?? "",
-        ...(clientOrderId ? { clientOrderId } : {}),
-      });
-
-      return { order: created as unknown as LeanOrder, isNew: true };
     });
 
     return orderResponse(

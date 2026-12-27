@@ -45,6 +45,8 @@ export async function POST(req: NextRequest) {
 
     await connectToDatabase();
     const { durationDays, ...fields } = parsed.data;
+    if (fields.discountType === "fixed") delete fields.discountPercent;
+    else delete fields.discountAmount;
     const coupon = await CouponModel.create({
       ...fields,
       ...couponDurationUpdate(durationDays),

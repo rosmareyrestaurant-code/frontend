@@ -50,10 +50,10 @@ export function Pagination({
         </button>
         {pages.map((page, i) =>
           page === "..." ? (
-            <span key={i} className="px-1 text-[11px] text-[var(--color-text-muted)]">…</span>
+            <span key={`ellipsis-${i}`} className="px-1 text-[11px] text-[var(--color-text-muted)]">…</span>
           ) : (
             <button
-              key={page}
+              key={`page-${page}`}
               onClick={() => onPageChange(page as number)}
               className={`flex h-8 w-8 items-center justify-center rounded-full text-[11px] font-bold transition-colors ${
                 currentPage === page
