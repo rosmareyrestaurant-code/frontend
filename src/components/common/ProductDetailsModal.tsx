@@ -2,13 +2,12 @@
 
 import { useState, useEffect, useRef, useCallback } from "react";
 import Image from "next/image";
-import { X, Heart, Plus, Minus, ShoppingBag, Check, TicketPercent, Loader2 } from "lucide-react";
+import { X, Heart, Plus, Minus, ShoppingBag, Check } from "lucide-react";
 import { useShop } from "@/context/ShopContext";
-import { AppliedCoupon, Product, ProductSize } from "@/types";
+import { Product, ProductSize } from "@/types";
 // التعديلات بقت جاية من الـ API نفسه
 // import { useCatalogProduct } from "@/hooks/useCatalog";
 import { useStoreToast } from "@/components/common/StoreToast";
-import { couponDiscountFor, couponLabel } from "@/lib/coupon-discount";
 
 interface ProductModalInnerProps {
   product: Product;
@@ -18,8 +17,8 @@ interface ProductModalInnerProps {
 function ProductModalInner({ product: baseProduct, onClose }: ProductModalInnerProps) {
   const [liveProduct, setLiveProduct] = useState<Product>(baseProduct);
   const product = liveProduct;
-  const { addToCart, toggleFavorite, isFavorite, validateCoupon } = useShop();
-  const { showStoreToast, showMessage } = useStoreToast();
+  const { addToCart, toggleFavorite, isFavorite } = useShop();
+  const { showStoreToast } = useStoreToast();
 
   // مزامنة بيانات المنتج عند فتح الموديل عشان أي تعديل من الداشبورد (اسم/وصف/سعر/تصنيف/أحجام) يظهر فورًا
   useEffect(() => {
@@ -62,11 +61,6 @@ function ProductModalInner({ product: baseProduct, onClose }: ProductModalInnerP
 
   const [quantity, setQuantity] = useState(1);
   const [notes, setNotes] = useState("");
-  const [couponInput, setCouponInput] = useState("");
-  const [appliedCoupon, setAppliedCoupon] = useState<AppliedCoupon | null>(null);
-  const [couponLoading, setCouponLoading] = useState(false);
-  const [couponMessage, setCouponMessage] = useState("");
-  const [couponOk, setCouponOk] = useState(false);
   const [isAdded, setIsAdded] = useState(false);
   const [isClosing, setIsClosing] = useState(false);
   const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -107,52 +101,8 @@ function ProductModalInner({ product: baseProduct, onClose }: ProductModalInnerP
     : product.originalPrice;
 
   const lineTotal = effectivePrice * quantity;
-  const lineDiscount = appliedCoupon
-    ? couponDiscountFor(appliedCoupon, lineTotal)
-    : 0;
-  const payableLineTotal = lineTotal - lineDiscount;
 
-  const handleApplyCoupon = async () => {
-    const typed = couponInput.trim().toUpperCase();
-    if (!typed) {
-      setAppliedCoupon(null);
-      setCouponMessage("تمت إزالة كود الخصم");
-      setCouponOk(true);
-      showMessage("تمت إزالة كود الخصم", "success");
-      return;
-    }
-
-    setCouponLoading(true);
-    const result = await validateCoupon(typed);
-    setCouponLoading(false);
-    setCouponOk(result.ok);
-    setCouponMessage(result.message);
-    if (result.ok && result.coupon) setAppliedCoupon(result.coupon);
-    else setAppliedCoupon(null);
-    showMessage(result.message, result.ok ? "success" : "error");
-  };
-
-  const handleAddToCart = async () => {
-    // لو العميل كتب كود ولم يضغط «تطبيق»، نتحقق منه قبل الإضافة للسلة
-    const typed = couponInput.trim().toUpperCase();
-    let couponToApply: AppliedCoupon | null = appliedCoupon;
-    if (!typed) {
-      couponToApply = null;
-    } else if (!appliedCoupon || typed !== appliedCoupon.code) {
-      setCouponLoading(true);
-      const result = await validateCoupon(typed);
-      setCouponLoading(false);
-      setCouponOk(result.ok);
-      setCouponMessage(result.message);
-      if (!result.ok || !result.coupon) {
-        setAppliedCoupon(null);
-        showMessage(result.message, "error");
-        return;
-      }
-      couponToApply = result.coupon;
-      setAppliedCoupon(result.coupon);
-    }
-
+  const handleAddToCart = () => {
     // لو في حجم محدد، نعمل نسخة من المنتج بالسعر والاسم الصح
     const productToAdd = selectedSize
       ? {
@@ -163,7 +113,7 @@ function ProductModalInner({ product: baseProduct, onClose }: ProductModalInnerP
         }
       : product;
 
-    addToCart(productToAdd, quantity, notes, selectedSize?.id, couponToApply ?? undefined);
+    addToCart(productToAdd, quantity, notes, selectedSize?.id);
     setIsAdded(true);
     showStoreToast("cart", productToAdd.name);
     setTimeout(() => {
@@ -448,54 +398,6 @@ function ProductModalInner({ product: baseProduct, onClose }: ProductModalInnerP
                 <span>{notes.length}/150</span>
               </div>
             </div>
-
-            {/* كود الخصم — يُطبّق على هذا المنتج فقط */}
-            <div className="space-y-1.5">
-              <label
-                htmlFor="product-coupon"
-                className="text-xs sm:text-sm font-bold text-[var(--color-text-primary)] flex items-center justify-between"
-              >
-                <span className="flex items-center gap-1.5">
-                  <TicketPercent className="h-3.5 w-3.5 text-[var(--color-primary)]" />
-                  كود خصم المنتج
-                </span>
-                <span className="text-[10px] text-[var(--color-text-muted)] font-normal">(اختياري)</span>
-              </label>
-              <div className="flex gap-2">
-                <input
-                  id="product-coupon"
-                  value={couponInput}
-                  onChange={(e) => {
-                    setCouponInput(e.target.value.toUpperCase());
-                    setAppliedCoupon(null);
-                    setCouponMessage("");
-                  }}
-                  dir="ltr"
-                  maxLength={30}
-                  placeholder="مثال: ROS10"
-                  className="min-w-0 flex-1 rounded-xl bg-[var(--color-page-background)] border border-[var(--color-border)] px-3 py-2.5 text-xs sm:text-sm font-bold uppercase tracking-wider text-white placeholder-[var(--color-text-muted)] focus:outline-none focus:border-[var(--color-primary)] transition-colors"
-                />
-                <button
-                  type="button"
-                  onClick={handleApplyCoupon}
-                  disabled={couponLoading}
-                  className="shrink-0 rounded-xl border border-[var(--color-primary-border)] bg-[var(--color-primary)] px-4 py-2.5 text-xs font-bold text-[var(--color-on-primary)] transition-opacity hover:opacity-90 disabled:opacity-60"
-                >
-                  {couponLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : "تطبيق"}
-                </button>
-              </div>
-              <p className="text-[10px] text-[var(--color-text-muted)]">الخصم هيطبّق على المنتج ده فقط.</p>
-              {appliedCoupon && (
-                <div className="rounded-lg border border-[var(--color-success)]/30 bg-[var(--color-success)]/10 px-2.5 py-1.5 text-[11px] font-bold text-[var(--color-success)]">
-                  كود {appliedCoupon.code} — خصم {couponLabel(appliedCoupon)}
-                </div>
-              )}
-              {couponMessage && (
-                <p className={`text-[10px] font-semibold ${couponOk ? "text-[var(--color-success)]" : "text-[var(--color-danger)]"}`}>
-                  {couponMessage}
-                </p>
-              )}
-            </div>
           </div>
 
           {/* تذييل الموديل: زر الإضافة للسلة مع المفضلة والإجمالي */}
@@ -522,7 +424,7 @@ function ProductModalInner({ product: baseProduct, onClose }: ProductModalInnerP
                   <>
                     <ShoppingBag className="h-4 w-4" />
                     <span>
-                      {product.category === "offers" ? "اطلب العرض الآن" : "أضف إلى السلة"} • {payableLineTotal} ج.م
+                      {product.category === "offers" ? "اطلب العرض الآن" : "أضف إلى السلة"} • {lineTotal} ج.م
                     </span>
                   </>
                 )}

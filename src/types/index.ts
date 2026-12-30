@@ -119,8 +119,6 @@ export interface CartItemInput {
   sizeId?: string;
   addonIds?: string[];
   notes?: string;
-  /** كوبون مُدخل على هذا المنتج فقط */
-  coupon?: AppliedCoupon;
 }
 
 /**
@@ -133,7 +131,6 @@ export interface CartItem {
   sizeId?: string;
   addonIds?: string[];
   notes?: string;
-  coupon?: AppliedCoupon;
 }
 
 /* ─── حالات الطلب ───────────────────────────────────────────────── */

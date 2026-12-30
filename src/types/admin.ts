@@ -328,6 +328,10 @@ export interface AdminCustomer {
   totalSpent: number;
   firstOrderAt: string;
   lastOrderAt: string;
+  /** مصدر طلبات العميل: من الموقع / طلب كاشير / مختلط */
+  orderSource: "website" | "phone" | "mixed";
+  websiteOrdersCount: number;
+  phoneOrdersCount: number;
 }
 
 // ─── إعدادات المتجر ────────────────────────────────────────────────
@@ -466,7 +470,7 @@ export interface OrderStats {
 }
 
 // ─── نوع فلتر الطلبات ──────────────────────────────────────────────
-export type OrderViewFilter = "all" | "cancelled" | "non-cancelled";
+export type OrderViewFilter = "all" | "cancelled" | "non-cancelled" | "phone";
 
 export interface OrderFilters {
   search: string;

@@ -42,10 +42,7 @@ import {
   writeCurrentOrder,
   clearCurrentOrder,
 } from "@/lib/clientStorage";
-import {
-  cartCouponDiscount,
-  cartLevelCouponDiscount,
-} from "@/lib/cart-pricing";
+import { cartLevelCouponDiscount } from "@/lib/cart-pricing";
 import { couponLabel } from "@/lib/coupon-discount";
 
 /* ─── Re-export CartItem so existing imports still work ─────────────── */
@@ -70,19 +67,14 @@ interface ShopContextType {
     quantity?: number,
     notes?: string,
     sizeId?: string,
-    coupon?: AppliedCoupon,
   ) => void;
   removeFromCart: (productId: string) => void;
   updateQuantity: (productId: string, delta: number) => void;
   clearCart: () => void;
   /** كوبون مُطبّق على السلة كلها من خانة «كود الخصم» */
   cartCoupon: AppliedCoupon | null;
-  /** معاينة إجمالية لخصم الكوبونات على عناصر السلة */
+  /** معاينة خصم كود الخصم على إجمالي السلة */
   couponDiscount: number;
-  /** تحقق فقط — الكوبون يُربط بالمنتج عند إضافته للسلة */
-  validateCoupon: (
-    code: string,
-  ) => Promise<{ ok: boolean; message: string; coupon?: AppliedCoupon }>;
   /** تطبيق/إزالة كود الخصم على السلة كلها */
   applyCartCoupon: (code: string) => Promise<{ ok: boolean; message: string }>;
   clearCartCoupon: () => void;
@@ -202,14 +194,12 @@ export function ShopProvider({ children }: { children: React.ReactNode }) {
               const effectiveProduct: Product = size
                 ? { ...product, price: size.price, name: `${product.name} (${size.name})` }
                 : product;
-              const coupon = normalizeCoupon(ref.coupon ?? {});
               const item: CartItem = {
                 product: effectiveProduct,
                 quantity: ref.quantity,
                 sizeId: size?.id,
                 addonIds: ref.addonIds,
                 notes: ref.notes,
-                coupon,
               };
               return item;
             })
@@ -251,7 +241,6 @@ export function ShopProvider({ children }: { children: React.ReactNode }) {
       sizeId: item.sizeId,
       addonIds: item.addonIds,
       notes: item.notes,
-      coupon: item.coupon,
     }));
     writeCart(refs);
   }, [cart]);
@@ -275,10 +264,8 @@ export function ShopProvider({ children }: { children: React.ReactNode }) {
       quantity: number = 1,
       notes?: string,
       sizeId?: string,
-      coupon?: AppliedCoupon,
     ) => {
       const cleanNotes = notes?.trim() || undefined;
-      const cleanCoupon = normalizeCoupon(coupon ?? {});
       // المنتجات اللي لها أحجام لازم يكون معاها حجم صحيح — وإلا السيرفر بيرفض الطلب.
       // لو مفيش حجم متبعت (زي الإضافة من المفضلة) بنستخدم الحجم الافتراضي.
       const sizes = product.sizes ?? [];
@@ -296,8 +283,7 @@ export function ShopProvider({ children }: { children: React.ReactNode }) {
           (item) =>
             item.product.id === product.id &&
             item.sizeId === size?.id &&
-            item.notes === cleanNotes &&
-            item.coupon?.code === cleanCoupon?.code,
+            item.notes === cleanNotes,
         );
         if (idx > -1) {
           return prev.map((item, i) =>
@@ -311,7 +297,6 @@ export function ShopProvider({ children }: { children: React.ReactNode }) {
             quantity,
             notes: cleanNotes,
             sizeId: size?.id,
-            coupon: cleanCoupon,
           },
         ];
       });
@@ -337,43 +322,6 @@ export function ShopProvider({ children }: { children: React.ReactNode }) {
         .filter((item): item is CartItem => item !== null),
     );
   }, []);
-
-  const validateCoupon = useCallback(
-    async (
-      rawCode: string,
-    ): Promise<{ ok: boolean; message: string; coupon?: AppliedCoupon }> => {
-      const code = rawCode.trim().toUpperCase();
-      if (!code) return { ok: false, message: "اكتب كود الخصم" };
-
-      try {
-        const res = await fetch("/api/coupons/validate", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ code }),
-        });
-        const data = await res.json();
-        if (!res.ok || !data.success) {
-          return {
-            ok: false,
-            message: data?.error?.message ?? "كود الخصم غير صالح",
-          };
-        }
-
-        const coupon = normalizeCoupon(data.data ?? {});
-        if (!coupon) {
-          return { ok: false, message: "كود الخصم غير صالح" };
-        }
-        return {
-          ok: true,
-          message: `كود ${coupon.code} — خصم ${couponLabel(coupon)} على المنتج ده`,
-          coupon,
-        };
-      } catch {
-        return { ok: false, message: "تعذّر التحقق من كود الخصم، حاول مرة أخرى" };
-      }
-    },
-    [],
-  );
 
   const clearCartCoupon = useCallback(() => {
     setCartCoupon(null);
@@ -448,25 +396,13 @@ export function ShopProvider({ children }: { children: React.ReactNode }) {
     (acc, item) => acc + item.product.price * item.quantity,
     0,
   );
-  const appliedCoupons = [
-    ...new Map(
-      [
-        ...cart.filter((item) => !!item.coupon).map((item) => item.coupon!),
-        ...(cartCoupon ? [cartCoupon] : []),
-      ].map((coupon) => [coupon.code, coupon] as const),
-    ).values(),
-  ];
-  const couponCodeSummary = appliedCoupons.map((c) => c.code).join(", ") || undefined;
-  const singleCoupon = appliedCoupons.length === 1 ? appliedCoupons[0] : undefined;
+  const couponCodeSummary = cartCoupon?.code;
   const couponPercentSummary =
-    singleCoupon && singleCoupon.discountType !== "fixed"
-      ? (singleCoupon.discountPercent ?? 0)
+    cartCoupon && cartCoupon.discountType !== "fixed"
+      ? (cartCoupon.discountPercent ?? 0)
       : 0;
-  // نفس معادلة السيرفر بالضبط — المعاينة فقط، والإجمالي النهائي يُعاد من /api/orders
-  const itemCouponDiscount = cartCouponDiscount(cart);
-  const couponDiscount =
-    itemCouponDiscount +
-    cartLevelCouponDiscount(cartCoupon, itemCouponDiscount, subtotal);
+  // نفس معادلة السيرفر بالضبط — كود الخصم على إجمالي السلة فقط، والإجمالي النهائي يُعاد من /api/orders
+  const couponDiscount = cartLevelCouponDiscount(cartCoupon, subtotal);
   const total = Math.max(0, subtotal - couponDiscount) + deliveryFee;
 
   /* ─── placeOrderAsync: يُرسل للـ API ─────────────────────────────── */
@@ -486,7 +422,6 @@ export function ShopProvider({ children }: { children: React.ReactNode }) {
         sizeId: item.sizeId,
         addonIds: item.addonIds,
         notes: item.notes,
-        couponCode: item.coupon?.code,
       }));
 
       let orderNumber = generateLocalId();
@@ -633,7 +568,6 @@ export function ShopProvider({ children }: { children: React.ReactNode }) {
     clearCart,
     cartCoupon,
     couponDiscount,
-    validateCoupon,
     applyCartCoupon,
     clearCartCoupon,
     toggleFavorite,

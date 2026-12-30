@@ -32,6 +32,8 @@ export async function GET(req: NextRequest) {
     } else if (status === "non-cancelled") {
       // يشمل الطلبات القديمة بدون orderStatus أو بحالات pending/delivered
       filter.orderStatus = { $ne: "cancelled" };
+    } else if (status === "phone") {
+      filter.orderSource = "phone";
     }
     const dateRange = resolveOrderDateRange({
       preset: sp.get("datePreset"),
@@ -91,6 +93,9 @@ export async function GET(req: NextRequest) {
         order.cancelledByName ?? "",
         order.notes ?? "",
         order.cashierNote ?? "",
+        order.orderSource === "phone"
+          ? "طلب كاشير"
+          : order.orderSourceLabel || "الموقع",
       ];
     });
 
@@ -116,6 +121,7 @@ export async function GET(req: NextRequest) {
         "ألغاه",
         "ملاحظة العميل",
         "ملاحظة الكاشير",
+        "مصدر الطلب",
       ],
       rows,
     );

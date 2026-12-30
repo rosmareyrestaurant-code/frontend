@@ -4,6 +4,13 @@ import { OrderModel } from "@/models/Order";
 import { requireAdmin } from "@/lib/auth";
 import { buildCsv, cairoTimestamp, csvResponse } from "@/lib/csv";
 import { AppError, serverError } from "@/lib/api-response";
+import { resolveCustomerSort } from "@/lib/customer-sort";
+import {
+  CUSTOMER_SOURCE_ADD_FIELDS,
+  CUSTOMER_SOURCE_LABELS,
+  resolveCustomerSourceMatch,
+  type CustomerOrderSource,
+} from "@/lib/customer-filters";
 import type { PipelineStage } from "mongoose";
 
 export const instant = false;
@@ -16,6 +23,8 @@ export async function GET(req: NextRequest) {
     await connectToDatabase();
 
     const q = req.nextUrl.searchParams.get("q")?.trim();
+    const sort = req.nextUrl.searchParams.get("sort");
+    const source = req.nextUrl.searchParams.get("source");
 
     const pipeline: PipelineStage[] = [
       {
@@ -31,6 +40,12 @@ export async function GET(req: NextRequest) {
           },
           firstOrderAt: { $min: "$createdAt" },
           lastOrderAt: { $max: "$createdAt" },
+          websiteOrdersCount: {
+            $sum: { $cond: [{ $ne: ["$orderSource", "phone"] }, 1, 0] },
+          },
+          phoneOrdersCount: {
+            $sum: { $cond: [{ $eq: ["$orderSource", "phone"] }, 1, 0] },
+          },
         },
       },
     ];
@@ -45,7 +60,10 @@ export async function GET(req: NextRequest) {
         },
       });
     }
-    pipeline.push({ $sort: { lastOrderAt: -1 } }, { $limit: EXPORT_LIMIT });
+    pipeline.push(CUSTOMER_SOURCE_ADD_FIELDS);
+    const sourceMatch = resolveCustomerSourceMatch(source);
+    if (sourceMatch) pipeline.push(sourceMatch);
+    pipeline.push({ $sort: resolveCustomerSort(sort) }, { $limit: EXPORT_LIMIT });
 
     const customers = (await OrderModel.aggregate(pipeline)) as {
       _id: string;
@@ -55,6 +73,9 @@ export async function GET(req: NextRequest) {
       totalSpent: number;
       firstOrderAt: Date;
       lastOrderAt: Date;
+      websiteOrdersCount?: number;
+      phoneOrdersCount?: number;
+      orderSource?: CustomerOrderSource;
     }[];
 
     const rows = customers.map((c) => [
@@ -65,10 +86,13 @@ export async function GET(req: NextRequest) {
       cairoTimestamp(c.firstOrderAt),
       cairoTimestamp(c.lastOrderAt),
       (c.addresses ?? []).filter(Boolean).join(" | "),
+      CUSTOMER_SOURCE_LABELS[c.orderSource ?? "website"],
+      c.websiteOrdersCount ?? c.ordersCount,
+      c.phoneOrdersCount ?? 0,
     ]);
 
     const csv = buildCsv(
-      ["الاسم", "الهاتف", "عدد الطلبات", "إجمالي الإنفاق", "أول طلب", "آخر طلب", "العناوين"],
+      ["الاسم", "الهاتف", "عدد الطلبات", "إجمالي الإنفاق", "أول طلب", "آخر طلب", "العناوين", "مصدر الطلب", "طلبات الموقع", "طلبات الكاشير"],
       rows,
     );
 

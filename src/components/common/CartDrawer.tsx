@@ -374,7 +374,7 @@ export default function CartDrawer() {
                   <ul className="space-y-3">
                     {cart.map((item, index) => {
                       const preview = cartItemPreview(item);
-                      const itemKey = `${item.product.id}-${item.sizeId ?? ""}-${(item.addonIds ?? []).join(",")}-${item.notes ?? ""}-${item.coupon?.code ?? ""}-${index}`;
+                      const itemKey = `${item.product.id}-${item.sizeId ?? ""}-${(item.addonIds ?? []).join(",")}-${item.notes ?? ""}-${index}`;
                       const lineTotal = preview.payable;
                       return (
                         <li
@@ -397,11 +397,6 @@ export default function CartDrawer() {
                                 <p className="mt-0.5 text-[11px] text-[var(--color-text-muted)]">
                                   {item.product.price} ج.م
                                 </p>
-                                {item.coupon && (
-                                  <span className="mt-1 inline-flex items-center gap-1 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-[10px] font-bold text-emerald-300">
-                                    كوبون -{couponLabel(item.coupon)}
-                                  </span>
-                                )}
                               </div>
                               <button
                                 onClick={() => removeFromCart(item.product.id)}
@@ -504,18 +499,7 @@ export default function CartDrawer() {
                     {couponDiscount > 0 && (
                       <div className="flex items-center justify-between text-sm text-emerald-400">
                         <span>
-                          خصم الكوبون
-                          {(() => {
-                            const codes = [
-                              ...new Set(
-                                [
-                                  ...cart.map((item) => item.coupon?.code),
-                                  cartCoupon?.code,
-                                ].filter((c): c is string => !!c),
-                              ),
-                            ];
-                            return codes.length ? ` (${codes.join(", ")})` : "";
-                          })()}
+                          خصم الكوبون{cartCoupon?.code ? ` (${cartCoupon.code})` : ""}
                         </span>
                         <span className="font-bold">-{couponDiscount} ج.م</span>
                       </div>

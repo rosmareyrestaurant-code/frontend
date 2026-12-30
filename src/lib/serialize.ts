@@ -40,6 +40,7 @@ import {
 import { workingHoursToSentence } from "@/lib/working-hours";
 import { DEFAULT_OFFERS_CONTENT } from "@/lib/offers-content";
 import { isOrderingClosedNow, ORDERING_CLOSED_MESSAGE } from "@/lib/cairo-date";
+import { deriveCustomerSource } from "@/lib/customer-filters";
 
 /* ─── أشكال الـ lean docs (تطابق المخططات) ───────────────────────── */
 interface ProductLean {
@@ -653,6 +654,8 @@ export function toAdminCustomer(
   totalSpent: number,
   firstOrderAt: string,
   lastOrderAt: string,
+  websiteOrdersCount: number = ordersCount,
+  phoneOrdersCount: number = 0,
 ): AdminCustomer {
   return {
     id: phone,
@@ -663,6 +666,9 @@ export function toAdminCustomer(
     totalSpent,
     firstOrderAt,
     lastOrderAt,
+    orderSource: deriveCustomerSource(websiteOrdersCount, phoneOrdersCount),
+    websiteOrdersCount,
+    phoneOrdersCount,
   };
 }
 

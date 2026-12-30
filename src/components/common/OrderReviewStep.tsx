@@ -149,7 +149,7 @@ export default function OrderReviewStep({
             {cart.map((item) => {
               const preview = cartItemPreview(item);
               return (
-              <div key={`${item.product.id}-${item.notes ?? ""}-${item.coupon?.code ?? ""}`}
+              <div key={`${item.product.id}-${item.notes ?? ""}`}
                 className="flex items-center gap-3 px-3 py-3">
                 <div className="relative h-13 w-13 shrink-0 overflow-hidden rounded-xl bg-[var(--color-page-background)] border border-[var(--color-border)]">
                   <Image src={item.product.image} alt={item.product.name}
@@ -167,11 +167,6 @@ export default function OrderReviewStep({
                   <p className="text-[11px] text-[var(--color-text-muted)] mt-0.5">
                     {item.quantity} × {item.product.price} ج.م
                   </p>
-                  {preview.discount > 0 && (
-                    <p className="text-[10px] font-bold text-[var(--color-success)] mt-0.5">
-                      {item.coupon?.code} — خصم {preview.discount} ج.م
-                    </p>
-                  )}
                 </div>
                 <span className="text-xs sm:text-sm font-black text-[var(--color-primary)] shrink-0">
                   {preview.payable} ج.م

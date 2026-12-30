@@ -30,14 +30,17 @@ export async function GET(req: NextRequest) {
     const filter: Record<string, any> = {};
 
     /*
-     * عرض الطلبات: الكل / الملغاة / غير الملغاة فقط.
+     * عرض الطلبات: الكل / الملغاة / غير الملغاة / طلبات الكاشير.
      * الطلبات القديمة قد لا تحتوي orderStatus أو تحتوي pending/delivered،
      * وكلها تُعامل كغير ملغاة عبر $ne.
+     * الطلبات المسجّلة من الكاشير تحمل orderSource: "phone".
      */
     if (status === "cancelled") {
       filter.orderStatus = "cancelled";
     } else if (status === "non-cancelled") {
       filter.orderStatus = { $ne: "cancelled" };
+    } else if (status === "phone") {
+      filter.orderSource = "phone";
     }
 
     // حدود اليوم بتوقيت القاهرة — مش UTC بتوقيت المتصفح/السيرفر
@@ -66,6 +69,7 @@ export async function GET(req: NextRequest) {
      */
     const statsFilter = { ...filter };
     delete statsFilter.orderStatus;
+    delete statsFilter.orderSource;
 
     const [orders, total, statsRows] = await Promise.all([
       OrderModel.find(filter).sort({ createdAt: -1 }).skip(skip).limit(limit).lean(),

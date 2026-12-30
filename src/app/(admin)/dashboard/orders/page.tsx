@@ -36,6 +36,7 @@ const STATUS_FILTERS: { value: OrderViewFilter; label: string }[] = [
   { value: "all", label: "كل الطلبات" },
   { value: "cancelled", label: "الطلبات الملغاة" },
   { value: "non-cancelled", label: "الطلبات غير الملغاة" },
+  { value: "phone", label: "طلبات الكاشير" },
 ];
 const PER_PAGE = 6;
 
@@ -285,13 +286,13 @@ export default function OrdersPage() {
           o.customerName.includes(debouncedSearch.trim()) ||
           o.customerPhone.includes(q),
       );
-      const filtered = searchMatched.filter(
-        (o) =>
-          statusFilter === "all" ||
-          (statusFilter === "cancelled"
-            ? o.status === "cancelled"
-            : o.status !== "cancelled"),
-      );
+      const filtered = searchMatched.filter((o) => {
+        if (statusFilter === "all") return true;
+        if (statusFilter === "phone") return o.orderSource === "phone";
+        return statusFilter === "cancelled"
+          ? o.status === "cancelled"
+          : o.status !== "cancelled";
+      });
       setOrders(filtered.slice((page - 1) * PER_PAGE, page * PER_PAGE));
       setTotal(filtered.length);
       // الإحصائيات على البحث فقط بدون فلتر العرض — نفس سلوك الـ API

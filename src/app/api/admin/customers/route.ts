@@ -12,6 +12,11 @@ import {
   getPaginationParams,
 } from "@/lib/api-response";
 import { requireAdmin } from "@/lib/auth";
+import { resolveCustomerSort } from "@/lib/customer-sort";
+import {
+  CUSTOMER_SOURCE_ADD_FIELDS,
+  resolveCustomerSourceMatch,
+} from "@/lib/customer-filters";
 import type { PipelineStage } from "mongoose";
 
 
@@ -39,6 +44,12 @@ export async function GET(req: NextRequest) {
           },
           firstOrderAt: { $min: "$createdAt" },
           lastOrderAt: { $max: "$createdAt" },
+          websiteOrdersCount: {
+            $sum: { $cond: [{ $ne: ["$orderSource", "phone"] }, 1, 0] },
+          },
+          phoneOrdersCount: {
+            $sum: { $cond: [{ $eq: ["$orderSource", "phone"] }, 1, 0] },
+          },
         },
       },
     ];
@@ -54,7 +65,12 @@ export async function GET(req: NextRequest) {
       });
     }
 
-    basePipeline.push({ $sort: { lastOrderAt: -1 } });
+    // مصدر العميل يُشتق من كل طلباته: موقع فقط / كاشير فقط / مختلط
+    basePipeline.push(CUSTOMER_SOURCE_ADD_FIELDS);
+    const sourceMatch = resolveCustomerSourceMatch(sp.get("source"));
+    if (sourceMatch) basePipeline.push(sourceMatch);
+
+    basePipeline.push({ $sort: resolveCustomerSort(sp.get("sort")) });
 
     const dataPipeline: PipelineStage[] = [
       ...basePipeline,
@@ -84,6 +100,9 @@ export async function GET(req: NextRequest) {
           totalSpent: number;
           firstOrderAt: string;
           lastOrderAt: string;
+          websiteOrdersCount?: number;
+          phoneOrdersCount?: number;
+          orderSource?: "website" | "phone" | "mixed";
         }[]
       ).map((c) => ({
         id: c._id,
@@ -94,6 +113,9 @@ export async function GET(req: NextRequest) {
         totalSpent: c.totalSpent,
         firstOrderAt: c.firstOrderAt,
         lastOrderAt: c.lastOrderAt,
+        orderSource: c.orderSource ?? "website",
+        websiteOrdersCount: c.websiteOrdersCount ?? c.ordersCount,
+        phoneOrdersCount: c.phoneOrdersCount ?? 0,
       })),
       pagination: { page, limit, total, pages: Math.ceil(total / limit) },
     });
