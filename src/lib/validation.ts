@@ -290,7 +290,7 @@ export const validateCouponSchema = z.object({ code: couponCodeSchema });
 
 /* ─── العميل والطلب ──────────────────────────────────────────────── */
 export const customerInfoSchema = z.object({
-  name: z.string().trim().min(3, "الاسم يجب أن يكون 3 أحرف على الأقل"),
+  name: z.string().trim().min(2, "الاسم يجب أن يكون حرفين على الأقل"),
   phone: z
     .string()
     .trim()

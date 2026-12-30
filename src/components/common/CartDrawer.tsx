@@ -197,7 +197,7 @@ export default function CartDrawer() {
   const validateField = (key: Field, value: string): string => {
     let msg = "";
     if (key === "name" && !value.trim()) msg = "الاسم مطلوب";
-    else if (key === "name" && value.trim().length < 3) msg = "الاسم يجب أن يكون 3 أحرف على الأقل";
+    else if (key === "name" && value.trim().length < 2) msg = "الاسم يجب أن يكون حرفين على الأقل";
     else if (key === "phone" && !value.trim()) msg = "رقم الهاتف مطلوب";
     else if (key === "phone" && !EGY_PHONE.test(value.trim())) msg = "رقم مصري غير صحيح (01xxxxxxxxx)";
     else if (key === "address" && !value.trim()) msg = "العنوان مطلوب للتوصيل";
@@ -208,7 +208,7 @@ export default function CartDrawer() {
   const validate = (): boolean => {
     const e: Partial<Record<Field, string>> = {};
     if (!form.name.trim()) e.name = "الاسم مطلوب";
-    else if (form.name.trim().length < 3) e.name = "الاسم يجب أن يكون 3 أحرف على الأقل";
+    else if (form.name.trim().length < 2) e.name = "الاسم يجب أن يكون حرفين على الأقل";
     if (!form.phone.trim()) e.phone = "رقم الهاتف مطلوب";
     else if (!EGY_PHONE.test(form.phone.trim())) e.phone = "رقم مصري غير صحيح (01xxxxxxxxx)";
     if (!form.address.trim()) e.address = "العنوان مطلوب للتوصيل";

@@ -79,7 +79,7 @@ export default function CheckoutForm({ onBack, onNext, initialValues }: Checkout
   const validate = (): boolean => {
     const e: Partial<Record<Field, string>> = {};
     if (!form.name.trim())             e.name    = "الاسم مطلوب";
-    else if (form.name.trim().length < 3) e.name = "الاسم يجب أن يكون 3 أحرف على الأقل";
+    else if (form.name.trim().length < 2) e.name = "الاسم يجب أن يكون حرفين على الأقل";
     if (!form.phone.trim())            e.phone   = "رقم الهاتف مطلوب";
     else if (!/^01[0-5]\d{8}$/.test(form.phone.replace(/\s/g, "")))
                                        e.phone   = "رقم غير صحيح — يبدأ بـ 01 ومكوّن من 11 رقم";

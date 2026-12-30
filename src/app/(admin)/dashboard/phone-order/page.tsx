@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import Image from "next/image";
 import {
   Search, Phone, MapPin, ShoppingBag, Plus, Minus, Trash2, Pencil,
-  X, Loader2, Package, User, StickyNote,
+  X, Loader2, Package, User, StickyNote, Copy, Check,
 } from "lucide-react";
 import { useToast } from "@/components/admin/shared/Toast";
 import { Modal } from "@/components/admin/shared/Modal";
@@ -24,6 +24,8 @@ type Bootstrap = {
     deliveryFee: number;
     minimumOrder: number;
     freeDeliveryDays: DeliveryZone["days"];
+    vodafoneCashNumber: string;
+    instapayAccount: string;
   };
 };
 
@@ -120,6 +122,7 @@ export default function PhoneOrderPage() {
   const [customer, setCustomer] = useState<CustomerForm>(EMPTY_CUSTOMER);
   const [clientOrderId, setClientOrderId] = useState(() => uid());
   const [submitting, setSubmitting] = useState(false);
+  const [copiedAccount, setCopiedAccount] = useState("");
 
   // config modal
   const [configProduct, setConfigProduct] = useState<AdminProduct | null>(null);
@@ -184,6 +187,27 @@ export default function PhoneOrderPage() {
   const total = Math.max(0, subtotal - discount) + deliveryFee;
   const minOrder = settings?.minimumOrder ?? 0;
   const belowMin = subtotal > 0 && subtotal < minOrder;
+
+  // رقم التحويل لإعدادات المتجر عند اختيار محفظة أو إنستاباي
+  const transferAccount =
+    customer.paymentMethod === "vodafone_cash"
+      ? (settings?.vodafoneCashNumber ?? "").trim()
+      : customer.paymentMethod === "instapay"
+        ? (settings?.instapayAccount ?? "").trim()
+        : "";
+  const transferLabel = customer.paymentMethod === "vodafone_cash" ? "فودافون كاش" : "إنستاباي";
+
+  async function copyTransferAccount() {
+    if (!transferAccount) return;
+    try {
+      await navigator.clipboard.writeText(transferAccount);
+      setCopiedAccount(transferAccount);
+      showToast("تم نسخ رقم التحويل", "success");
+      setTimeout(() => setCopiedAccount(""), 2000);
+    } catch {
+      showToast("تعذّر النسخ — انسخ الرقم يدوياً", "warning");
+    }
+  }
 
   function openConfig(product: AdminProduct, line?: CartLine) {
     if (!product.isAvailable) {
@@ -250,7 +274,7 @@ export default function PhoneOrderPage() {
   async function submit() {
     if (submitting) return;
     if (cart.length === 0) { showToast("أضف منتجات للسلة أولاً", "warning"); return; }
-    if (!customer.name.trim() || customer.name.trim().length < 3) { showToast("اسم العميل مطلوب (3 أحرف على الأقل)", "warning"); return; }
+    if (!customer.name.trim() || customer.name.trim().length < 2) { showToast("اسم العميل مطلوب (حرفان على الأقل)", "warning"); return; }
     if (!/^01[0125][0-9]{8}$/.test(customer.phone.trim())) { showToast("رقم الموبايل لازم يكون 11 رقم ويبدأ بـ 01", "warning"); return; }
     if (!customer.address.trim()) { showToast("العنوان مطلوب", "warning"); return; }
     if (belowMin) { showToast(`الحد الأدنى للطلب ${minOrder} ج.م`, "warning"); return; }
@@ -497,6 +521,29 @@ export default function PhoneOrderPage() {
                     <option value="instapay">إنستاباي</option>
                   </select>
                 </label>
+                {customer.paymentMethod !== "cash" && (
+                  <div className="rounded-[12px] border border-[var(--color-primary-border)]/40 bg-[var(--color-primary)]/8 p-3">
+                    <p className="mb-1.5 text-[11px] font-bold text-[var(--color-text-secondary)]">
+                      رقم التحويل على {transferLabel} (يُبلّغ به العميل):
+                    </p>
+                    {transferAccount ? (
+                      <button
+                        type="button"
+                        onClick={() => void copyTransferAccount()}
+                        className="flex w-full items-center justify-between gap-2 rounded-lg border border-[var(--color-primary)]/25 bg-[var(--color-surface)] px-3 py-2.5 transition-colors hover:bg-[var(--color-surface-hover)]"
+                      >
+                        <span className="text-[15px] font-black tracking-wide text-[var(--color-primary)]" dir="ltr">{transferAccount}</span>
+                        <span className="flex items-center gap-1 text-[10.5px] font-bold text-[var(--color-primary)]">
+                          {copiedAccount === transferAccount ? <><Check className="h-3.5 w-3.5" /> تم النسخ</> : <><Copy className="h-3.5 w-3.5" /> نسخ</>}
+                        </span>
+                      </button>
+                    ) : (
+                      <p className="rounded-lg border border-amber-500/25 bg-amber-500/10 px-3 py-2 text-[11px] font-bold text-amber-400">
+                        رقم التحويل هيظهر هنا بعد ضبطه من إعدادات المتجر.
+                      </p>
+                    )}
+                  </div>
+                )}
                 <label className="block">
                   <span className="mb-1.5 flex items-center gap-1.5 text-[11px] font-bold text-[var(--color-text-muted)]"><StickyNote className="h-3.5 w-3.5" /> ملاحظات الطلب</span>
                   <textarea value={customer.notes} onChange={(e) => setCustomer((p) => ({ ...p, notes: e.target.value }))} placeholder="ملاحظات (اختياري)" rows={2} className="w-full resize-none rounded-[12px] border border-[var(--color-control-border)] bg-[var(--color-surface-soft)] px-4 py-2.5 text-[13px] text-[var(--color-text-primary)] focus:border-[var(--color-primary-border)] focus:outline-none focus:ring-2 focus:ring-[var(--color-primary-border)]/20" />

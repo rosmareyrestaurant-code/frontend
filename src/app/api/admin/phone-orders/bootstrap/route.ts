@@ -29,6 +29,8 @@ export async function GET(_req: NextRequest) {
       deliveryFee?: number;
       minimumOrder?: number;
       freeDeliveryDays?: DeliveryDayKey[];
+      vodafoneCashNumber?: string;
+      instapayAccount?: string;
     } | null;
 
     return success({
@@ -45,6 +47,8 @@ export async function GET(_req: NextRequest) {
         deliveryFee: settings?.deliveryFee ?? 0,
         minimumOrder: settings?.minimumOrder ?? 0,
         freeDeliveryDays: settings?.freeDeliveryDays ?? [],
+        vodafoneCashNumber: settings?.vodafoneCashNumber ?? "",
+        instapayAccount: settings?.instapayAccount ?? "",
       },
     });
   } catch (e) {
