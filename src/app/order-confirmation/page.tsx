@@ -266,7 +266,7 @@ function OrderConfirmationInner() {
             <div className="flex justify-between text-xs text-[var(--color-text-muted)]">
               <span>نوع الاستلام</span>
               <span className="font-bold text-[var(--color-icon)]">
-                {order.fulfillmentType === "pickup" ? "تيك آوي (استلام من الفرع)" : "توصيل"}
+                {order.fulfillmentType === "pickup" ? "تيك آوي" : "توصيل"}
               </span>
             </div>
             <div className="flex justify-between text-xs text-[var(--color-text-muted)]">
@@ -308,7 +308,7 @@ function OrderConfirmationInner() {
             <InfoRow icon={User}      label="الاسم"    value={order.customer.name} />
             <InfoRow icon={Phone}     label="الهاتف"   value={order.customer.phone} />
             {order.fulfillmentType === "pickup" ? (
-              <InfoRow icon={MapPin} label="نوع الاستلام" value="تيك آوي (استلام من الفرع)" />
+              <InfoRow icon={MapPin} label="نوع الاستلام" value="تيك آوي" />
             ) : (
               <InfoRow icon={MapPin} label="العنوان" value={resolvedAddress ?? order.customer.address} />
             )}

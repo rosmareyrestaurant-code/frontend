@@ -901,7 +901,7 @@ export default function OrdersPage() {
                 </span>
               </div>
               {selectedOrder.fulfillmentType === "pickup" ? (
-                <p className="text-[12.5px] font-medium text-[var(--color-text-secondary)]">استلام من الفرع (تيك آوي) — بدون عنوان توصيل.</p>
+                <p className="text-[12.5px] font-medium text-[var(--color-text-secondary)]">تيك آوي — بدون عنوان توصيل.</p>
               ) : (
                 <div className="flex items-start justify-between gap-2">
                   <div className="flex items-start gap-2">

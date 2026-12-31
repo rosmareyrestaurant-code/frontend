@@ -140,7 +140,7 @@ export type OrderStatus = "active" | "cancelled";
 /** طرق الدفع المتاحة */
 export type PaymentMethod = "cash" | "vodafone_cash" | "instapay";
 
-/** نوع الاستلام: توصيل أو استلام من الفرع (تيك آوي) */
+/** نوع الاستلام: توصيل أو تيك آوي */
 export type FulfillmentType = "delivery" | "pickup";
 
 /** snapshot لعنصر داخل الطلب (محفوظ وقت إنشاء الطلب) */

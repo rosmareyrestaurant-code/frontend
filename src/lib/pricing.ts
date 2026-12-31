@@ -184,7 +184,7 @@ export function computeOrderPricing(
     );
   }
 
-  // رسوم التوصيل — الاستلام من الفرع (تيك آوي) بدون توصيل.
+  // رسوم التوصيل — تيك آوي بدون توصيل.
   // نفس القاعدة المعروضة للعميل للتوصيل (يوم عام / منطقة / يوم+منطقة).
   let deliveryFee = fulfillmentType === "pickup" ? 0 : settings.deliveryFee;
   if (

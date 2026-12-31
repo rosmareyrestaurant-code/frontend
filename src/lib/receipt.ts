@@ -68,9 +68,9 @@ function reviewMetaText(order: AdminOrder): string {
   return parts.join(" — ");
 }
 
-/** نوع الاستلام: تيك آوي/استلام من الفرع أو توصيل (مع المنطقة لو موجودة) */
+/** نوع الاستلام: تيك آوي أو توصيل (مع المنطقة لو موجودة) */
 function fulfillmentText(order: AdminOrder): string {
-  if (order.fulfillmentType === "pickup") return "تيك آوي - استلام من الفرع";
+  if (order.fulfillmentType === "pickup") return "تيك آوي";
   const area = (order.area || "").trim();
   const address = (order.customerAddress || "").trim();
   // توافق قديم: طلبات بدون نوع صريح لكنها بلا عنوان/منطقة تُعامل كاستلام

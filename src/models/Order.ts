@@ -131,7 +131,7 @@ const orderSchema = new Schema(
       default: "pending",
     },
 
-    // نوع الاستلام: توصيل للعنوان أو استلام من الفرع (تيك آوي)
+    // نوع الاستلام: توصيل للعنوان أو تيك آوي
     fulfillmentType: {
       type: String,
       enum: ["delivery", "pickup"],

@@ -96,7 +96,7 @@ export async function GET(req: NextRequest) {
         order.orderSource === "phone"
           ? "طلب كاشير"
           : order.orderSourceLabel || "الموقع",
-        order.fulfillmentType === "pickup" ? "تيك آوي (استلام من الفرع)" : "توصيل",
+        order.fulfillmentType === "pickup" ? "تيك آوي" : "توصيل",
       ];
     });
 

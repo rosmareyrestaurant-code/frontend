@@ -400,7 +400,7 @@ export default function MyOrdersPage() {
                   <DetailRow label="الهاتف" value={activeOrder.customer.phone} />
                   <DetailRow
                     label={activeOrder.fulfillmentType === "pickup" ? "نوع الاستلام" : "العنوان"}
-                    value={activeOrder.fulfillmentType === "pickup" ? "تيك آوي (استلام من الفرع)" : activeOrder.customer.address}
+                    value={activeOrder.fulfillmentType === "pickup" ? "تيك آوي" : activeOrder.customer.address}
                   />
                   {activeOrder.fulfillmentType !== "pickup" && activeOrder.customer.areaName && (
                     <DetailRow label="مكان التوصيل" value={activeOrder.customer.areaName} />

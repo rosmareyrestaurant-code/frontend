@@ -528,7 +528,7 @@ export default function PhoneOrderPage() {
                           : "border-[var(--color-control-border)] bg-[var(--color-surface-soft)] text-[var(--color-text-secondary)] hover:bg-[var(--color-surface-hover)]"
                       }`}
                     >
-                      تيك آوي (استلام من الفرع)
+                      تيك آوي
                     </button>
                   </div>
                 </div>
@@ -542,7 +542,7 @@ export default function PhoneOrderPage() {
                 </label>
                 {isPickup ? (
                   <div className="rounded-[12px] border border-emerald-500/25 bg-emerald-500/10 px-3 py-2.5 text-[11.5px] font-bold text-emerald-400">
-                    استلام من الفرع (تيك آوي) — بدون عنوان توصيل وبدون رسوم توصيل.
+                    تيك آوي — بدون عنوان توصيل وبدون رسوم توصيل.
                   </div>
                 ) : (
                   <label className="block">

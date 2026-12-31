@@ -556,7 +556,7 @@ export default function CartDrawer() {
                             : "border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-text-secondary)] hover:bg-[var(--color-surface-hover)]"
                         }`}
                       >
-                        تيك آوي (استلام من الفرع)
+                        تيك آوي
                       </button>
                     </div>
                     {fulfillmentType === "pickup" && (
@@ -634,7 +634,7 @@ export default function CartDrawer() {
                       </div>
                     ) : (
                       <div className="rounded-xl border border-emerald-500/20 bg-emerald-500/10 px-3 py-3 text-[12px] font-semibold text-emerald-400">
-                        الاستلام من الفرع (تيك آوي) — لا حاجة لعنوان التوصيل.
+                        تيك آوي — لا حاجة لعنوان التوصيل.
                       </div>
                     )}
                   </div>
@@ -712,7 +712,7 @@ export default function CartDrawer() {
                 <div className="flex justify-between text-sm">
                   <span className="text-[var(--color-text-muted)]">نوع الاستلام</span>
                   <span className="font-bold text-[var(--color-text-secondary)]">
-                    {fulfillmentType === "pickup" ? "تيك آوي (استلام من الفرع)" : "توصيل"}
+                    {fulfillmentType === "pickup" ? "تيك آوي" : "توصيل"}
                   </span>
                 </div>
                 <div className="flex justify-between text-sm">

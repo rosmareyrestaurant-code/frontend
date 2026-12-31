@@ -295,7 +295,7 @@ export const customerInfoSchema = z.object({
     .string()
     .trim()
     .regex(EGY_PHONE, "رقم غير صحيح — يبدأ بـ 01 ومكوّن من 11 رقم"),
-  // العنوان مطلوب للتوصيل فقط؛ في الاستلام من الفرع (تيك آوي) يكون اختيارياً
+  // العنوان مطلوب للتوصيل فقط؛ في تيك آوي يكون اختيارياً
   address: z.string().trim().optional().default(""),
   notes: z.string().trim().optional(),
   lat: z.number().optional(),
