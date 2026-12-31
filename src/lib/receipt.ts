@@ -153,6 +153,13 @@ function kitchenCopy(order: AdminOrder): string {
   const customer = order.customerName?.trim()
     ? `<div class="kv"><span class="label">العميل</span><span class="value">${escapeHtml(order.customerName)}</span></div>`
     : "";
+  const addressParts =
+    order.fulfillmentType === "pickup"
+      ? []
+      : [order.area, order.customerAddress].map((part) => (part || "").trim()).filter(Boolean);
+  const address = addressParts.length
+    ? `<div class="kv"><span class="label">العنوان</span><span class="value">${escapeHtml(addressParts.join(" - "))}</span></div>`
+    : "";
   const notes = order.notes?.trim()
     ? `<div class="notes"><div class="notes-title">ملاحظات الطلب</div><div class="notes-text">${escapeHtml(order.notes)}</div></div>`
     : "";
@@ -161,6 +168,7 @@ function kitchenCopy(order: AdminOrder): string {
     ${ticketHeader(order, "نسخة المطبخ")}
     ${customer}
     <div class="kv"><span class="label">نوع الطلب</span><span class="value">${escapeHtml(fulfillmentText(order))}</span></div>
+    ${address}
     <div class="rule"></div>
     ${itemsTable(order, false)}
     ${notes}
