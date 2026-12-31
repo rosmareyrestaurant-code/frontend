@@ -157,8 +157,12 @@ function kitchenCopy(order: AdminOrder): string {
     order.fulfillmentType === "pickup"
       ? []
       : [order.area, order.customerAddress].map((part) => (part || "").trim()).filter(Boolean);
-  const address = addressParts.length
-    ? `<div class="kv"><span class="label">العنوان</span><span class="value">${escapeHtml(addressParts.join(" - "))}</span></div>`
+  const addressText =
+    order.fulfillmentType === "pickup"
+      ? "تيك آوي"
+      : addressParts.join(" - ");
+  const address = addressText
+    ? `<div class="kv"><span class="label">العنوان</span><span class="value">${escapeHtml(addressText)}</span></div>`
     : "";
   const notes = order.notes?.trim()
     ? `<div class="notes"><div class="notes-title">ملاحظات الطلب</div><div class="notes-text">${escapeHtml(order.notes)}</div></div>`
@@ -181,8 +185,12 @@ function cashierCopy(order: AdminOrder): string {
     order.fulfillmentType === "pickup"
       ? []
       : [order.area, order.customerAddress].map((part) => (part || "").trim()).filter(Boolean);
-  const address = addressParts.length
-    ? `<div class="kv"><span class="label">العنوان</span><span class="value">${escapeHtml(addressParts.join(" - "))}</span></div>`
+  const addressText =
+    order.fulfillmentType === "pickup"
+      ? "تيك آوي"
+      : addressParts.join(" - ");
+  const address = addressText
+    ? `<div class="kv"><span class="label">العنوان</span><span class="value">${escapeHtml(addressText)}</span></div>`
     : "";
   const review = isOnlinePaymentMethod(order.paymentMethod)
     ? reviewDecisionText(order)
