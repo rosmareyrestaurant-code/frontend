@@ -85,6 +85,7 @@ export function computeOrderPricing(
   coupons?: Map<string, PricingCoupon> | PricingCoupon,
   /** كوبون يُطبّق على السلة كلها (من خانة كود الخصم في السلة) */
   cartCoupon?: PricingCoupon | null,
+  fulfillmentType: "delivery" | "pickup" = "delivery",
 ): PricingResult {
   const couponByCode = new Map<string, PricingCoupon>();
   if (coupons instanceof Map) {
@@ -183,9 +184,11 @@ export function computeOrderPricing(
     );
   }
 
-  // رسوم التوصيل — نفس القاعدة المعروضة للعميل (يوم عام / منطقة / يوم+منطقة)
-  let deliveryFee = settings.deliveryFee;
+  // رسوم التوصيل — الاستلام من الفرع (تيك آوي) بدون توصيل.
+  // نفس القاعدة المعروضة للعميل للتوصيل (يوم عام / منطقة / يوم+منطقة).
+  let deliveryFee = fulfillmentType === "pickup" ? 0 : settings.deliveryFee;
   if (
+    fulfillmentType !== "pickup" &&
     isFreeDelivery({
       zones,
       customer,

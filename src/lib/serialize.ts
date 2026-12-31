@@ -179,6 +179,7 @@ interface OrderLean {
   paymentRejectedAt?: Date | string;
   paymentRejectedBy?: string;
   orderStatus?: OrderDbStatus;
+  fulfillmentType?: "delivery" | "pickup";
   orderSource?: "website" | "phone";
   orderSourceLabel?: string;
   createdBy?: string;
@@ -556,6 +557,8 @@ export function toAdminOrder(doc: OrderLean): AdminOrder {
       : undefined,
     // القيم القديمة وأي طلب بلا حالة تُعامل كطلب عادي؛ الإلغاء وحده حالة ظاهرة.
     status: doc.orderStatus === "cancelled" ? "cancelled" : "active",
+    // الطلبات القديمة بلا نوع صريح تُعرض كتوصيل، ونسخة المطبخ تفرّق حسب العنوان/المنطقة
+    fulfillmentType: doc.fulfillmentType,
     orderSource: doc.orderSource,
     orderSourceLabel: doc.orderSourceLabel || undefined,
     createdByName: doc.createdByName || undefined,
@@ -640,6 +643,7 @@ export function toPublicOrder(doc: OrderLean): PublicOrder {
     paymentProofUrl: doc.paymentProofUrl || undefined,
     paymentStatus: doc.paymentStatus || "pending",
     transactionReference: doc.transactionReference || undefined,
+    fulfillmentType: doc.fulfillmentType,
     orderStatus: doc.orderStatus === "cancelled" ? "cancelled" : "active",
     createdAt: doc.createdAt,
   };

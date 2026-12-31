@@ -25,7 +25,7 @@ const orderSchema = new Schema(
     accessToken: { type: String, required: true, index: true },
     customerName: { type: String, required: true },
     customerPhone: { type: String, required: true, index: true },
-    customerAddress: { type: String, required: true },
+    customerAddress: { type: String, default: "" },
     area: { type: String, default: "" },
     items: [orderItemSchema],
     subtotal: { type: Number, default: 0 },
@@ -129,6 +129,13 @@ const orderSchema = new Schema(
       type: String,
       enum: ["pending", "sent", "printed"],
       default: "pending",
+    },
+
+    // نوع الاستلام: توصيل للعنوان أو استلام من الفرع (تيك آوي)
+    fulfillmentType: {
+      type: String,
+      enum: ["delivery", "pickup"],
+      default: "delivery",
     },
 
     // مصدر الطلب (website = موقع العملاء، phone = طلب تليفون أنشأه الكاشير)

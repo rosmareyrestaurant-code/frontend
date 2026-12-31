@@ -392,13 +392,17 @@ export default function MyOrdersPage() {
 
               <div className="rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface-elevated)] p-3.5">
                 <h3 className="mb-2 flex items-center gap-1.5 text-[11px] font-black tracking-wide text-[var(--color-icon)]">
-                  <MapPin className="h-3.5 w-3.5" /> بيانات التوصيل
+                  <MapPin className="h-3.5 w-3.5" />
+                  {activeOrder.fulfillmentType === "pickup" ? "بيانات الاستلام" : "بيانات التوصيل"}
                 </h3>
                 <div className="space-y-1.5">
                   <DetailRow label="الاسم" value={activeOrder.customer.name} />
                   <DetailRow label="الهاتف" value={activeOrder.customer.phone} />
-                  <DetailRow label="العنوان" value={activeOrder.customer.address} />
-                  {activeOrder.customer.areaName && (
+                  <DetailRow
+                    label={activeOrder.fulfillmentType === "pickup" ? "نوع الاستلام" : "العنوان"}
+                    value={activeOrder.fulfillmentType === "pickup" ? "تيك آوي (استلام من الفرع)" : activeOrder.customer.address}
+                  />
+                  {activeOrder.fulfillmentType !== "pickup" && activeOrder.customer.areaName && (
                     <DetailRow label="مكان التوصيل" value={activeOrder.customer.areaName} />
                   )}
                   {activeOrder.customer.notes && (
@@ -413,7 +417,7 @@ export default function MyOrdersPage() {
                   <DetailRow label="قيمة المنتجات" value={`${activeOrder.subtotal} ج.م`} />
                   <DetailRow
                     label="رسوم التوصيل"
-                    value={activeOrder.deliveryFee > 0 ? `${activeOrder.deliveryFee} ج.م` : "يحدد لاحقاً"}
+                    value={activeOrder.fulfillmentType === "pickup" ? "بدون توصيل" : activeOrder.deliveryFee > 0 ? `${activeOrder.deliveryFee} ج.م` : "يحدد لاحقاً"}
                   />
                   {activeOrder.discount > 0 && (
                     <DetailRow label="خصم المنتجات" value={`-${activeOrder.discount} ج.م`} />

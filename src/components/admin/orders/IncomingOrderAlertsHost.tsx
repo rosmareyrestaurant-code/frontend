@@ -36,7 +36,8 @@ function OrderSummary({ order }: { order: AdminOrder }) {
           ))}
         </div>
       </div>
-      {order.customerAddress && <div className="rounded-xl bg-white/5 p-2 text-[12px]"><span className="text-zinc-400">العنوان: </span>{order.customerAddress}</div>}
+      <div className="rounded-xl bg-white/5 p-2 text-[12px]"><span className="text-zinc-400">نوع الطلب: </span><span className="font-bold">{order.fulfillmentType === "pickup" ? "تيك آوي (استلام من الفرع)" : "توصيل"}</span></div>
+      {order.customerAddress && order.fulfillmentType !== "pickup" && <div className="rounded-xl bg-white/5 p-2 text-[12px]"><span className="text-zinc-400">العنوان: </span>{order.customerAddress}</div>}
     </div>
   );
 }

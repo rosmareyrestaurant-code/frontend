@@ -64,7 +64,7 @@ export async function POST(req: NextRequest) {
       return badRequest(msg);
     }
 
-    const { items: cartItems, customer, paymentMethod, couponCode, clientOrderId } = parsed.data;
+    const { items: cartItems, customer, fulfillmentType, paymentMethod, couponCode, clientOrderId } = parsed.data;
     clientOrderIdForDedup = clientOrderId;
 
     const itemCouponCodes = [
@@ -131,6 +131,7 @@ export async function POST(req: NextRequest) {
         customer,
         couponsByCode,
         cartCouponCode ? couponsByCode.get(cartCouponCode) : null,
+        fulfillmentType,
       );
 
       created = await OrderModel.create({
@@ -138,8 +139,12 @@ export async function POST(req: NextRequest) {
         accessToken,
         customerName: customer.name,
         customerPhone: customer.phone,
-        customerAddress: customer.address,
-        area: customer.areaName ?? customer.areaId ?? "",
+        customerAddress:
+          fulfillmentType === "pickup"
+            ? (customer.address?.trim() || "استلام من الفرع")
+            : customer.address.trim(),
+        area: fulfillmentType === "pickup" ? "" : (customer.areaName ?? customer.areaId ?? ""),
+        fulfillmentType,
         items: pricing.items,
         subtotal: pricing.subtotal,
         deliveryFee: pricing.deliveryFee,

@@ -25,7 +25,7 @@ import { bulkDelete } from "@/lib/bulk-delete";
 import { NEW_ORDERS_EVENT } from "@/hooks/useNewOrders";
 import { useAutoPrintSetting } from "@/hooks/useAutoPrintOrders";
 import { getTabRole } from "@/hooks/useAdminAuth";
-import { AdminOrder, PAYMENT_METHOD_LABELS, OrderStats, OrderViewFilter } from "@/types/admin";
+import { AdminOrder, FULFILLMENT_TYPE_LABELS, PAYMENT_METHOD_LABELS, OrderStats, OrderViewFilter } from "@/types/admin";
 
 // Mock data — مفعّلة مؤقتاً للتيست (رجّع تعليقها وشغّل الـ API بعد الانتهاء)
 import { MOCK_ORDERS } from "@/data/admin/orders";
@@ -794,6 +794,9 @@ export default function OrdersPage() {
                           {order.orderSource === "phone" && (
                             <span className="rounded-full bg-[#EAF2FF] px-2 py-0.5 text-[10px] font-bold text-[#4C6E91]">طلب كاشير</span>
                           )}
+                          {order.fulfillmentType === "pickup" && (
+                            <span className="rounded-full bg-[#E7F6EC] px-2 py-0.5 text-[10px] font-bold text-[#2E7D5A]">تيك آوي</span>
+                          )}
                           {order.status === "cancelled" && (
                             <span className="rounded-full bg-[#FAE4E0] px-2 py-0.5 text-[10px] font-bold text-[#C25B4F]">ملغي</span>
                           )}
@@ -892,16 +895,25 @@ export default function OrdersPage() {
                   </div>
                 </div>
               </div>
-              <div className="flex items-start justify-between gap-2">
-                <div className="flex items-start gap-2">
-                  <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-[var(--color-primary)]" />
-                  <p className="text-[13px] font-medium text-[var(--color-text-secondary)]">{selectedOrder.customerAddress}</p>
-                </div>
-                <button onClick={() => copyText(selectedOrder.customerAddress, "العنوان")}
-                  className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[var(--color-border-subtle)] text-[var(--color-text-secondary)] transition-colors hover:bg-[var(--color-border)]">
-                  <Copy className="h-3.5 w-3.5" />
-                </button>
+              <div className="flex items-center gap-2">
+                <span className="rounded-full border border-[var(--color-primary-border)] bg-[var(--color-primary-soft)] px-2.5 py-0.5 text-[11px] font-bold text-[var(--color-primary)]">
+                  {FULFILLMENT_TYPE_LABELS[selectedOrder.fulfillmentType ?? "delivery"]}
+                </span>
               </div>
+              {selectedOrder.fulfillmentType === "pickup" ? (
+                <p className="text-[12.5px] font-medium text-[var(--color-text-secondary)]">استلام من الفرع (تيك آوي) — بدون عنوان توصيل.</p>
+              ) : (
+                <div className="flex items-start justify-between gap-2">
+                  <div className="flex items-start gap-2">
+                    <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-[var(--color-primary)]" />
+                    <p className="text-[13px] font-medium text-[var(--color-text-secondary)]">{selectedOrder.customerAddress}</p>
+                  </div>
+                  <button onClick={() => copyText(selectedOrder.customerAddress, "العنوان")}
+                    className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[var(--color-border-subtle)] text-[var(--color-text-secondary)] transition-colors hover:bg-[var(--color-border)]">
+                    <Copy className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              )}
               {selectedOrder.notes && (
                 <div className="rounded-[10px] border border-[#F0E5D2] bg-[#FCF3E7] px-3 py-2">
                   <p className="text-[11px] font-semibold text-[#8A6414]"><span className="font-black">ملاحظة العميل: </span>{selectedOrder.notes}</p>

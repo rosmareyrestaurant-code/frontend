@@ -130,6 +130,7 @@ export async function POST(req: NextRequest) {
     const {
       items: cartItems,
       customer,
+      fulfillmentType,
       paymentMethod,
       paymentProofUrl,
       paymentProofPublicId,
@@ -224,6 +225,7 @@ export async function POST(req: NextRequest) {
           customer,
           couponsByCode,
           cartCouponCode ? couponsByCode.get(cartCouponCode) : null,
+          fulfillmentType,
         );
 
         // إنشاء الطلب
@@ -235,8 +237,12 @@ export async function POST(req: NextRequest) {
           accessToken,
           customerName: customer.name,
           customerPhone: customer.phone,
-          customerAddress: customer.address,
-          area: customer.areaName ?? customer.areaId ?? "",
+          customerAddress:
+            fulfillmentType === "pickup"
+              ? (customer.address?.trim() || "استلام من الفرع")
+              : customer.address.trim(),
+          area: fulfillmentType === "pickup" ? "" : (customer.areaName ?? customer.areaId ?? ""),
+          fulfillmentType,
           items: pricing.items,
           subtotal: pricing.subtotal,
           deliveryFee: pricing.deliveryFee,

@@ -31,7 +31,7 @@ import {
 import { isOrderingClosedNow, ORDERING_CLOSED_MESSAGE } from "@/lib/cairo-date";
 import { createTempOrderRef } from "@/lib/whatsapp-share";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { CustomerInfo, PaymentMethod } from "@/types";
+import { CustomerInfo, FulfillmentType, PaymentMethod } from "@/types";
 import PaymentMethodPicker, { PaymentConfig } from "./PaymentMethodPicker";
 import { useStoreToast } from "@/components/common/StoreToast";
 
@@ -72,6 +72,7 @@ export default function CartDrawer() {
   const { activeZones, selectedAreaId } = useDelivery();
   const baseQuote = useDeliveryQuote();
 
+  const [fulfillmentType, setFulfillmentType] = useState<FulfillmentType>("delivery");
   const [step, setStep] = useState<Step>("cart");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [form, setForm] = useState<CustomerInfo>(() => {
@@ -170,6 +171,9 @@ export default function CartDrawer() {
   const effectiveZone = activeZones.find((z) => z.id === effectiveAreaId) ?? null;
 
   const quote = useMemo(() => {
+    if (fulfillmentType === "pickup") {
+      return { isFree: false, amount: 0, pickup: true as const };
+    }
     const day = baseQuote.day;
     const isFree = isFreeDelivery({
       zones: activeZones,
@@ -177,11 +181,11 @@ export default function CartDrawer() {
       globalDays: baseQuote.globalDays,
       day,
     });
-    return { isFree, amount: isFree ? 0 : baseQuote.fee };
-  }, [activeZones, effectiveAreaId, baseQuote.globalDays, baseQuote.day, baseQuote.fee]);
+    return { isFree, amount: isFree ? 0 : baseQuote.fee, pickup: false as const };
+  }, [fulfillmentType, activeZones, effectiveAreaId, baseQuote.globalDays, baseQuote.day, baseQuote.fee]);
 
-  // التوصيل يظهر "يحدد لاحقاً" في كل الحالات إلا حالات التوصيل المجاني (مكان/يوم من الداشبورد)
-  const deliveryFee = quote.isFree ? 0 : 0;
+  // الاستلام من الفرع = بدون توصيل. التوصيل يظهر "يحدد لاحقاً" إلا حالات التوصيل المجاني.
+  const deliveryFee = fulfillmentType === "pickup" ? 0 : quote.isFree ? 0 : 0;
   const total = Math.max(0, subtotal - couponDiscount) + deliveryFee;
 
   const set = (key: Field) => (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -200,7 +204,7 @@ export default function CartDrawer() {
     else if (key === "name" && value.trim().length < 2) msg = "الاسم يجب أن يكون حرفين على الأقل";
     else if (key === "phone" && !value.trim()) msg = "رقم الهاتف مطلوب";
     else if (key === "phone" && !EGY_PHONE.test(value.trim())) msg = "رقم مصري غير صحيح (01xxxxxxxxx)";
-    else if (key === "address" && !value.trim()) msg = "العنوان مطلوب للتوصيل";
+    else if (key === "address" && fulfillmentType === "delivery" && !value.trim()) msg = "العنوان مطلوب للتوصيل";
     setErrors((p) => ({ ...p, [key]: msg }));
     return msg;
   };
@@ -211,7 +215,7 @@ export default function CartDrawer() {
     else if (form.name.trim().length < 2) e.name = "الاسم يجب أن يكون حرفين على الأقل";
     if (!form.phone.trim()) e.phone = "رقم الهاتف مطلوب";
     else if (!EGY_PHONE.test(form.phone.trim())) e.phone = "رقم مصري غير صحيح (01xxxxxxxxx)";
-    if (!form.address.trim()) e.address = "العنوان مطلوب للتوصيل";
+    if (fulfillmentType === "delivery" && !form.address.trim()) e.address = "العنوان مطلوب للتوصيل";
     setErrors(e);
     setTouched({ name: true, phone: true, address: true });
     return Object.keys(e).length === 0;
@@ -243,14 +247,15 @@ export default function CartDrawer() {
       const customer: CustomerInfo = {
         name: form.name.trim(),
         phone: form.phone.trim(),
-        address: form.address.trim(),
+        address: fulfillmentType === "pickup" ? (form.address.trim() || "استلام من الفرع") : form.address.trim(),
         notes: "",
-        ...(effectiveZone ? { areaId: effectiveZone.id, areaName: effectiveZone.name } : {}),
+        ...(fulfillmentType === "delivery" && effectiveZone ? { areaId: effectiveZone.id, areaName: effectiveZone.name } : {}),
       };
       const result = await placeOrderAsync(customer, {
         method: paymentMethod,
         proofUrl: proofUrl || undefined,
         proofPublicId: proofPublicId || undefined,
+        fulfillmentType,
       });
       setCurrentOrder(result.order);
       setOrderNumber(result.orderNumber);
@@ -508,8 +513,8 @@ export default function CartDrawer() {
                       <span className="flex items-center gap-1.5">
                         <Truck className="h-3.5 w-3.5" /> رسوم التوصيل
                       </span>
-                      <span className={`font-bold ${quote.isFree ? "text-emerald-400" : "text-white"}`}>
-                        {quote.isFree ? "توصيل مجاني" : "يحدد لاحقاً"}
+                      <span className={`font-bold ${quote.isFree || fulfillmentType === "pickup" ? "text-emerald-400" : "text-white"}`}>
+                        {fulfillmentType === "pickup" ? "بدون توصيل (تيك آوي)" : quote.isFree ? "توصيل مجاني" : "يحدد لاحقاً"}
                       </span>
                     </div>
                     <div className="flex items-center justify-between border-t border-[var(--color-border)] pt-3 text-base font-black">
@@ -521,9 +526,47 @@ export default function CartDrawer() {
                     )}
                   </div>
 
+                  {/* نوع الاستلام */}
+                  <div className="rounded-2xl border border-[var(--color-border)] bg-[var(--color-page-background)] p-4 space-y-3">
+                    <h3 className="text-sm font-bold text-white">طريقة الاستلام</h3>
+                    <div className="grid grid-cols-2 gap-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setFulfillmentType("delivery");
+                          setErrors((p) => ({ ...p, address: "" }));
+                        }}
+                        className={`rounded-xl border px-3 py-3 text-[13px] font-bold transition-colors ${
+                          fulfillmentType === "delivery"
+                            ? "border-[var(--color-primary)] bg-[var(--color-primary)]/12 text-[var(--color-primary)]"
+                            : "border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-text-secondary)] hover:bg-[var(--color-surface-hover)]"
+                        }`}
+                      >
+                        توصيل
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setFulfillmentType("pickup");
+                          setErrors((p) => ({ ...p, address: "" }));
+                        }}
+                        className={`rounded-xl border px-3 py-3 text-[13px] font-bold transition-colors ${
+                          fulfillmentType === "pickup"
+                            ? "border-[var(--color-primary)] bg-[var(--color-primary)]/12 text-[var(--color-primary)]"
+                            : "border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-text-secondary)] hover:bg-[var(--color-surface-hover)]"
+                        }`}
+                      >
+                        تيك آوي (استلام من الفرع)
+                      </button>
+                    </div>
+                    {fulfillmentType === "pickup" && (
+                      <p className="text-[11px] text-emerald-400/90">استلام من الفرع — بدون رسوم توصيل.</p>
+                    )}
+                  </div>
+
                   {/* بيانات العميل */}
                   <div className="rounded-2xl border border-[var(--color-border)] bg-[var(--color-page-background)] p-4 space-y-3">
-                    <h3 className="text-sm font-bold text-white">بيانات التوصيل</h3>
+                    <h3 className="text-sm font-bold text-white">{fulfillmentType === "pickup" ? "بيانات العميل" : "بيانات التوصيل"}</h3>
 
                     <div>
                       <label className="mb-1.5 block text-xs font-semibold text-[var(--color-text-secondary)]">
@@ -565,29 +608,35 @@ export default function CartDrawer() {
                       {errors.phone && <p className="mt-1 text-[11px] text-red-400">{errors.phone}</p>}
                     </div>
 
-                    <div>
-                      <label className="mb-1.5 block text-xs font-semibold text-[var(--color-text-secondary)]">
-                        العنوان <span className="text-[var(--color-primary)]">*</span>
-                      </label>
-                      <div className="relative">
-                        <MapPin className="absolute right-3.5 top-3.5 h-4 w-4 text-[var(--color-text-muted)]" />
-                        <input
-                          type="text"
-                          value={form.address}
-                          onChange={set("address")}
-                          onBlur={blur("address")}
-                          placeholder="اكتب العنوان"
-                          autoComplete="street-address"
-                          className={inputCls("address")}
-                        />
+                    {fulfillmentType === "delivery" ? (
+                      <div>
+                        <label className="mb-1.5 block text-xs font-semibold text-[var(--color-text-secondary)]">
+                          العنوان <span className="text-[var(--color-primary)]">*</span>
+                        </label>
+                        <div className="relative">
+                          <MapPin className="absolute right-3.5 top-3.5 h-4 w-4 text-[var(--color-text-muted)]" />
+                          <input
+                            type="text"
+                            value={form.address}
+                            onChange={set("address")}
+                            onBlur={blur("address")}
+                            placeholder="اكتب العنوان"
+                            autoComplete="street-address"
+                            className={inputCls("address")}
+                          />
+                        </div>
+                        {errors.address && <p className="mt-1 text-[11px] text-red-400">{errors.address}</p>}
+                        {effectiveZone && (
+                          <p className="mt-1.5 text-[11px] text-emerald-400">
+                            المنطقة: {effectiveZone.name}
+                          </p>
+                        )}
                       </div>
-                      {errors.address && <p className="mt-1 text-[11px] text-red-400">{errors.address}</p>}
-                      {effectiveZone && (
-                        <p className="mt-1.5 text-[11px] text-emerald-400">
-                          المنطقة: {effectiveZone.name}
-                        </p>
-                      )}
-                    </div>
+                    ) : (
+                      <div className="rounded-xl border border-emerald-500/20 bg-emerald-500/10 px-3 py-3 text-[12px] font-semibold text-emerald-400">
+                        الاستلام من الفرع (تيك آوي) — لا حاجة لعنوان التوصيل.
+                      </div>
+                    )}
                   </div>
 
                   {/* طريقة الدفع */}
@@ -661,9 +710,15 @@ export default function CartDrawer() {
                   <span className="font-black text-[var(--color-primary)]">{confirmedTotal} ج.م</span>
                 </div>
                 <div className="flex justify-between text-sm">
+                  <span className="text-[var(--color-text-muted)]">نوع الاستلام</span>
+                  <span className="font-bold text-[var(--color-text-secondary)]">
+                    {fulfillmentType === "pickup" ? "تيك آوي (استلام من الفرع)" : "توصيل"}
+                  </span>
+                </div>
+                <div className="flex justify-between text-sm">
                   <span className="text-[var(--color-text-muted)]">رسوم التوصيل</span>
-                  <span className={`font-bold ${quote.isFree ? "text-emerald-400" : "text-[var(--color-text-secondary)]"}`}>
-                    {quote.isFree ? "توصيل مجاني" : "يحدد لاحقاً"}
+                  <span className={`font-bold ${quote.isFree || fulfillmentType === "pickup" ? "text-emerald-400" : "text-[var(--color-text-secondary)]"}`}>
+                    {fulfillmentType === "pickup" ? "بدون توصيل" : quote.isFree ? "توصيل مجاني" : "يحدد لاحقاً"}
                   </span>
                 </div>
                 <div className="flex justify-between text-sm">

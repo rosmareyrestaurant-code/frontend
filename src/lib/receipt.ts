@@ -68,11 +68,13 @@ function reviewMetaText(order: AdminOrder): string {
   return parts.join(" — ");
 }
 
-/** نوع الاستلام مشروط بالبيانات الموجودة فعلاً — مفيش افتراض إضافي */
+/** نوع الاستلام: تيك آوي/استلام من الفرع أو توصيل (مع المنطقة لو موجودة) */
 function fulfillmentText(order: AdminOrder): string {
+  if (order.fulfillmentType === "pickup") return "تيك آوي - استلام من الفرع";
   const area = (order.area || "").trim();
   const address = (order.customerAddress || "").trim();
-  if (!area && !address) return "استلام من المطعم";
+  // توافق قديم: طلبات بدون نوع صريح لكنها بلا عنوان/منطقة تُعامل كاستلام
+  if (!order.fulfillmentType && !area && !address) return "استلام من المطعم";
   return area ? `توصيل - ${area}` : "توصيل";
 }
 
@@ -158,7 +160,7 @@ function kitchenCopy(order: AdminOrder): string {
   return `<section class="copy kitchen">
     ${ticketHeader(order, "نسخة المطبخ")}
     ${customer}
-    <div class="kv"><span class="label">الاستلام</span><span class="value">${escapeHtml(fulfillmentText(order))}</span></div>
+    <div class="kv"><span class="label">نوع الطلب</span><span class="value">${escapeHtml(fulfillmentText(order))}</span></div>
     <div class="rule"></div>
     ${itemsTable(order, false)}
     ${notes}
@@ -167,9 +169,10 @@ function kitchenCopy(order: AdminOrder): string {
 
 /** نسخة الكاشير: الأسعار والإجمالي وبيانات الدفع الموجودة فعلاً */
 function cashierCopy(order: AdminOrder): string {
-  const addressParts = [order.area, order.customerAddress]
-    .map((part) => (part || "").trim())
-    .filter(Boolean);
+  const addressParts =
+    order.fulfillmentType === "pickup"
+      ? []
+      : [order.area, order.customerAddress].map((part) => (part || "").trim()).filter(Boolean);
   const address = addressParts.length
     ? `<div class="kv"><span class="label">العنوان</span><span class="value">${escapeHtml(addressParts.join(" - "))}</span></div>`
     : "";
@@ -184,6 +187,7 @@ function cashierCopy(order: AdminOrder): string {
 
   return `<section class="copy cashier">
     ${ticketHeader(order, "نسخة الكاشير")}
+    <div class="kv"><span class="label">نوع الطلب</span><span class="value">${escapeHtml(fulfillmentText(order))}</span></div>
     <div class="kv"><span class="label">العميل</span><span class="value">${escapeHtml(order.customerName)}</span></div>
     <div class="kv"><span class="label">الهاتف</span><span class="value num">${escapeHtml(order.customerPhone)}</span></div>
     ${address}

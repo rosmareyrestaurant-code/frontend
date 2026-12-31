@@ -140,6 +140,9 @@ export type OrderStatus = "active" | "cancelled";
 /** طرق الدفع المتاحة */
 export type PaymentMethod = "cash" | "vodafone_cash" | "instapay";
 
+/** نوع الاستلام: توصيل أو استلام من الفرع (تيك آوي) */
+export type FulfillmentType = "delivery" | "pickup";
+
 /** snapshot لعنصر داخل الطلب (محفوظ وقت إنشاء الطلب) */
 export interface OrderItemSnapshot {
   productId: string;
@@ -182,6 +185,7 @@ export interface PublicOrder {
   paymentProofUrl?: string;
   paymentStatus: "pending" | "verified" | "paid" | "unpaid" | "rejected";
   transactionReference?: string;
+  fulfillmentType?: FulfillmentType;
   orderStatus: OrderStatus;
   createdAt: string;
 }

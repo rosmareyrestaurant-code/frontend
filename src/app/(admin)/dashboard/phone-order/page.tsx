@@ -50,6 +50,7 @@ type CustomerForm = {
   phone: string;
   address: string;
   notes: string;
+  fulfillmentType: "delivery" | "pickup";
   paymentMethod: "cash" | "vodafone_cash" | "instapay";
 };
 
@@ -60,6 +61,7 @@ const EMPTY_CUSTOMER: CustomerForm = {
   phone: "",
   address: "",
   notes: "",
+  fulfillmentType: "delivery",
   paymentMethod: "cash",
 };
 
@@ -183,7 +185,8 @@ export default function PhoneOrderPage() {
       day: cairoDay,
     });
   }, [settings, zones, cairoDay]);
-  const deliveryFee = freeDelivery ? 0 : (settings?.deliveryFee ?? 0);
+  const isPickup = customer.fulfillmentType === "pickup";
+  const deliveryFee = isPickup ? 0 : freeDelivery ? 0 : (settings?.deliveryFee ?? 0);
   const total = Math.max(0, subtotal - discount) + deliveryFee;
   const minOrder = settings?.minimumOrder ?? 0;
   const belowMin = subtotal > 0 && subtotal < minOrder;
@@ -276,18 +279,19 @@ export default function PhoneOrderPage() {
     if (cart.length === 0) { showToast("أضف منتجات للسلة أولاً", "warning"); return; }
     if (!customer.name.trim() || customer.name.trim().length < 2) { showToast("اسم العميل مطلوب (حرفان على الأقل)", "warning"); return; }
     if (!/^01[0125][0-9]{8}$/.test(customer.phone.trim())) { showToast("رقم الموبايل لازم يكون 11 رقم ويبدأ بـ 01", "warning"); return; }
-    if (!customer.address.trim()) { showToast("العنوان مطلوب", "warning"); return; }
+    if (!isPickup && !customer.address.trim()) { showToast("العنوان مطلوب للتوصيل", "warning"); return; }
     if (belowMin) { showToast(`الحد الأدنى للطلب ${minOrder} ج.م`, "warning"); return; }
 
     setSubmitting(true);
     try {
       const payload = {
         clientOrderId, // مفتاح منع التكرار
+        fulfillmentType: customer.fulfillmentType,
         paymentMethod: customer.paymentMethod,
         customer: {
           name: customer.name.trim(),
           phone: customer.phone.trim(),
-          address: customer.address.trim(),
+          address: isPickup ? (customer.address.trim() || "استلام من الفرع") : customer.address.trim(),
           notes: customer.notes.trim() || undefined,
         },
         items: cart.map((l) => ({
@@ -491,7 +495,7 @@ export default function PhoneOrderPage() {
 
               <div className="mt-4 space-y-2 border-t border-[var(--color-border-subtle)] pt-3 text-[12px]">
                 <div className="flex items-center justify-between font-semibold text-[var(--color-text-secondary)]"><span>المجموع الفرعي</span><span>{money(subtotal)}</span></div>
-                <div className="flex items-center justify-between font-semibold text-[var(--color-text-secondary)]"><span>التوصيل</span><span className={freeDelivery ? "font-bold text-[var(--color-primary)]" : ""}>{deliveryFeeLabel(freeDelivery, settings?.deliveryFee ?? 0)}</span></div>
+                <div className="flex items-center justify-between font-semibold text-[var(--color-text-secondary)]"><span>التوصيل</span><span className={freeDelivery || isPickup ? "font-bold text-[var(--color-primary)]" : ""}>{isPickup ? "بدون توصيل (تيك آوي)" : deliveryFeeLabel(freeDelivery, settings?.deliveryFee ?? 0)}</span></div>
                 {discount > 0 && <div className="flex items-center justify-between font-semibold text-[#2E7D5A]"><span>الخصم</span><span>- {money(discount)}</span></div>}
                 <div className="flex items-center justify-between border-t border-[var(--color-border-subtle)] pt-2 text-[14px] font-black text-[var(--color-text-primary)]"><span>الإجمالي</span><span className="text-[var(--color-primary)]">{money(total)}</span></div>
                 {belowMin && <p className="text-[11px] font-semibold text-[#B45243]">الحد الأدنى للطلب {money(minOrder)} (المتبقي {money(minOrder - subtotal)})</p>}
@@ -501,6 +505,33 @@ export default function PhoneOrderPage() {
             <section className="rounded-[18px] border border-[var(--color-border)] bg-[var(--color-surface)] p-4">
               <h2 className="text-[14px] font-black text-[var(--color-text-primary)]">بيانات العميل</h2>
               <div className="mt-3 space-y-3">
+                <div>
+                  <span className="mb-1.5 block text-[11px] font-bold text-[var(--color-text-muted)]">نوع الاستلام</span>
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setCustomer((p) => ({ ...p, fulfillmentType: "delivery" }))}
+                      className={`rounded-[12px] border px-3 py-2.5 text-[12.5px] font-bold transition-colors ${
+                        !isPickup
+                          ? "border-[var(--color-primary)] bg-[var(--color-primary)]/12 text-[var(--color-primary)]"
+                          : "border-[var(--color-control-border)] bg-[var(--color-surface-soft)] text-[var(--color-text-secondary)] hover:bg-[var(--color-surface-hover)]"
+                      }`}
+                    >
+                      توصيل
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setCustomer((p) => ({ ...p, fulfillmentType: "pickup" }))}
+                      className={`rounded-[12px] border px-3 py-2.5 text-[12.5px] font-bold transition-colors ${
+                        isPickup
+                          ? "border-[var(--color-primary)] bg-[var(--color-primary)]/12 text-[var(--color-primary)]"
+                          : "border-[var(--color-control-border)] bg-[var(--color-surface-soft)] text-[var(--color-text-secondary)] hover:bg-[var(--color-surface-hover)]"
+                      }`}
+                    >
+                      تيك آوي (استلام من الفرع)
+                    </button>
+                  </div>
+                </div>
                 <label className="block">
                   <span className="mb-1.5 flex items-center gap-1.5 text-[11px] font-bold text-[var(--color-text-muted)]"><User className="h-3.5 w-3.5" /> اسم العميل *</span>
                   <input value={customer.name} onChange={(e) => setCustomer((p) => ({ ...p, name: e.target.value }))} placeholder="اسم العميل" className="w-full rounded-[12px] border border-[var(--color-control-border)] bg-[var(--color-surface-soft)] px-4 py-2.5 text-[13px] text-[var(--color-text-primary)] focus:border-[var(--color-primary-border)] focus:outline-none focus:ring-2 focus:ring-[var(--color-primary-border)]/20" />
@@ -509,10 +540,16 @@ export default function PhoneOrderPage() {
                   <span className="mb-1.5 flex items-center gap-1.5 text-[11px] font-bold text-[var(--color-text-muted)]"><Phone className="h-3.5 w-3.5" /> رقم الهاتف *</span>
                   <input value={customer.phone} onChange={(e) => setCustomer((p) => ({ ...p, phone: e.target.value }))} placeholder="01xxxxxxxxx" inputMode="tel" dir="ltr" className="w-full rounded-[12px] border border-[var(--color-control-border)] bg-[var(--color-surface-soft)] px-4 py-2.5 text-left text-[13px] text-[var(--color-text-primary)] focus:border-[var(--color-primary-border)] focus:outline-none focus:ring-2 focus:ring-[var(--color-primary-border)]/20" />
                 </label>
-                <label className="block">
-                  <span className="mb-1.5 flex items-center gap-1.5 text-[11px] font-bold text-[var(--color-text-muted)]"><MapPin className="h-3.5 w-3.5" /> العنوان بالتفصيل *</span>
-                  <textarea value={customer.address} onChange={(e) => setCustomer((p) => ({ ...p, address: e.target.value }))} placeholder="اكتب العنوان" rows={2} className="w-full resize-none rounded-[12px] border border-[var(--color-control-border)] bg-[var(--color-surface-soft)] px-4 py-2.5 text-[13px] text-[var(--color-text-primary)] focus:border-[var(--color-primary-border)] focus:outline-none focus:ring-2 focus:ring-[var(--color-primary-border)]/20" />
-                </label>
+                {isPickup ? (
+                  <div className="rounded-[12px] border border-emerald-500/25 bg-emerald-500/10 px-3 py-2.5 text-[11.5px] font-bold text-emerald-400">
+                    استلام من الفرع (تيك آوي) — بدون عنوان توصيل وبدون رسوم توصيل.
+                  </div>
+                ) : (
+                  <label className="block">
+                    <span className="mb-1.5 flex items-center gap-1.5 text-[11px] font-bold text-[var(--color-text-muted)]"><MapPin className="h-3.5 w-3.5" /> العنوان بالتفصيل *</span>
+                    <textarea value={customer.address} onChange={(e) => setCustomer((p) => ({ ...p, address: e.target.value }))} placeholder="اكتب العنوان" rows={2} className="w-full resize-none rounded-[12px] border border-[var(--color-control-border)] bg-[var(--color-surface-soft)] px-4 py-2.5 text-[13px] text-[var(--color-text-primary)] focus:border-[var(--color-primary-border)] focus:outline-none focus:ring-2 focus:ring-[var(--color-primary-border)]/20" />
+                  </label>
+                )}
                 <label className="block">
                   <span className="mb-1.5 block text-[11px] font-bold text-[var(--color-text-muted)]">طريقة الدفع</span>
                   <select value={customer.paymentMethod} onChange={(e) => setCustomer((p) => ({ ...p, paymentMethod: e.target.value as CustomerForm["paymentMethod"] }))} className="w-full rounded-[12px] border border-[var(--color-control-border)] bg-[var(--color-surface-soft)] px-4 py-2.5 text-[13px] font-semibold text-[var(--color-text-primary)] focus:border-[var(--color-primary-border)] focus:outline-none focus:ring-2 focus:ring-[var(--color-primary-border)]/20">

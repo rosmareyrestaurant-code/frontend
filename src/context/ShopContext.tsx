@@ -89,6 +89,7 @@ interface ShopContextType {
       method: PaymentMethod;
       proofUrl?: string;
       proofPublicId?: string;
+      fulfillmentType?: "delivery" | "pickup";
     },
   ) => Promise<{ order: Order; accessToken: string; orderNumber: string }>;
   cartCount: number;
@@ -413,6 +414,7 @@ export function ShopProvider({ children }: { children: React.ReactNode }) {
         method: PaymentMethod;
         proofUrl?: string;
         proofPublicId?: string;
+        fulfillmentType?: "delivery" | "pickup";
       },
     ): Promise<{ order: Order; accessToken: string; orderNumber: string }> => {
       // بناء cartItems للإرسال (refs فقط)
@@ -447,6 +449,7 @@ export function ShopProvider({ children }: { children: React.ReactNode }) {
           body: JSON.stringify({
             items,
             customer,
+            fulfillmentType: payment?.fulfillmentType ?? "delivery",
             paymentMethod: payment?.method ?? "cash",
             paymentProofUrl: payment?.proofUrl,
             paymentProofPublicId: payment?.proofPublicId,

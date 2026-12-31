@@ -24,6 +24,14 @@ export type OrderDbStatus = "pending" | "delivered" | "cancelled";
 // ─── طريقة الدفع ───────────────────────────────────────────────────
 export type PaymentMethod = "cash" | "vodafone_cash" | "instapay";
 
+/** نوع الاستلام: توصيل أو استلام من الفرع (تيك آوي) */
+export type FulfillmentType = "delivery" | "pickup";
+
+export const FULFILLMENT_TYPE_LABELS: Record<FulfillmentType, string> = {
+  delivery: "توصيل",
+  pickup: "تيك آوي (استلام من الفرع)",
+};
+
 export const PAYMENT_METHOD_LABELS: Record<PaymentMethod, string> = {
   cash: "كاش عند الاستلام",
   vodafone_cash: "فودافون كاش",
@@ -160,6 +168,8 @@ export interface AdminOrder {
   paymentRejectionReason?: string;
   paymentRejectedAt?: string;
   status: OrderStatus;
+  /** نوع الاستلام: توصيل أو تيك آوي (استلام من الفرع) */
+  fulfillmentType?: FulfillmentType;
   /** مصدر الطلب: website (الموقع) أو phone (طلب تليفون من الكاشير) */
   orderSource?: "website" | "phone";
   orderSourceLabel?: string;

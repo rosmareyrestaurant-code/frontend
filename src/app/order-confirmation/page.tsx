@@ -264,9 +264,17 @@ function OrderConfirmationInner() {
               <span className="font-bold text-white">{order.subtotal} ج.م</span>
             </div>
             <div className="flex justify-between text-xs text-[var(--color-text-muted)]">
+              <span>نوع الاستلام</span>
+              <span className="font-bold text-[var(--color-icon)]">
+                {order.fulfillmentType === "pickup" ? "تيك آوي (استلام من الفرع)" : "توصيل"}
+              </span>
+            </div>
+            <div className="flex justify-between text-xs text-[var(--color-text-muted)]">
               <span>التوصيل</span>
               <span className="font-bold text-[var(--color-icon)]">
-                {order.deliveryFee > 0 ? `${order.deliveryFee} ج.م` : "يحدد لاحقاً"}
+                {order.fulfillmentType === "pickup"
+                  ? "بدون توصيل"
+                  : order.deliveryFee > 0 ? `${order.deliveryFee} ج.م` : "يحدد لاحقاً"}
               </span>
             </div>
             {order.discount > 0 && (
@@ -288,18 +296,23 @@ function OrderConfirmationInner() {
           </div>
         </div>
 
-        {/* بيانات التوصيل */}
+        {/* بيانات العميل / التوصيل */}
         <div className="rounded-2xl border border-[var(--color-border)] bg-[var(--color-page-background)] overflow-hidden">
           <div className="px-4 sm:px-5 py-3.5 border-b border-[var(--color-border)]">
             <h2 className="text-sm font-bold text-white flex items-center gap-2">
-              <User className="h-4 w-4 text-[var(--color-primary)]" />بيانات التوصيل
+              <User className="h-4 w-4 text-[var(--color-primary)]" />
+              {order.fulfillmentType === "pickup" ? "بيانات الاستلام" : "بيانات التوصيل"}
             </h2>
           </div>
           <div className="p-4 sm:p-5 space-y-3">
             <InfoRow icon={User}      label="الاسم"    value={order.customer.name} />
             <InfoRow icon={Phone}     label="الهاتف"   value={order.customer.phone} />
-            <InfoRow icon={MapPin}    label="العنوان"  value={resolvedAddress ?? order.customer.address} />
-            {order.customer.areaName && <InfoRow icon={Truck} label="مكان التوصيل" value={order.customer.areaName} />}
+            {order.fulfillmentType === "pickup" ? (
+              <InfoRow icon={MapPin} label="نوع الاستلام" value="تيك آوي (استلام من الفرع)" />
+            ) : (
+              <InfoRow icon={MapPin} label="العنوان" value={resolvedAddress ?? order.customer.address} />
+            )}
+            {order.fulfillmentType !== "pickup" && order.customer.areaName && <InfoRow icon={Truck} label="مكان التوصيل" value={order.customer.areaName} />}
             {order.customer.notes && <InfoRow icon={StickyNote} label="ملاحظات" value={order.customer.notes} />}
           </div>
         </div>
@@ -313,7 +326,7 @@ function OrderConfirmationInner() {
             <div>
               <h3 className="text-base font-black text-white mb-1">تم تأكيد طلبك بنجاح!</h3>
               <p className="inline-flex flex-wrap items-center justify-center gap-1.5 text-xs text-[var(--color-text-muted)]">
-                فريق روزماري بيجهّز وجبتك بكل حب. التوصيل خلال {" "}
+                فريق روزماري بيجهّز وجبتك بكل حب. {order.fulfillmentType === "pickup" ? "الاستلام من الفرع" : "التوصيل"} خلال {" "}
                 <span className="text-[var(--color-primary)] font-bold">30-45 دقيقة</span>
                 <Truck className="h-3.5 w-3.5 shrink-0 text-[var(--color-primary)]" />
               </p>

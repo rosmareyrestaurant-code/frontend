@@ -295,8 +295,8 @@ export const customerInfoSchema = z.object({
     .string()
     .trim()
     .regex(EGY_PHONE, "رقم غير صحيح — يبدأ بـ 01 ومكوّن من 11 رقم"),
-  // أي نص يكتبه العميل مقبول — بدون حد أدنى للطول أو التحقق من صيغة العنوان
-  address: z.string().trim().min(1, "العنوان مطلوب للتوصيل"),
+  // العنوان مطلوب للتوصيل فقط؛ في الاستلام من الفرع (تيك آوي) يكون اختيارياً
+  address: z.string().trim().optional().default(""),
   notes: z.string().trim().optional(),
   lat: z.number().optional(),
   lng: z.number().optional(),
@@ -315,32 +315,54 @@ export const orderItemInputSchema = z.object({
 });
 
 /** الحمولة المرسلة من العميل عند إنشاء طلب (POST /api/orders) */
-export const createOrderSchema = z.object({
-  items: z.array(orderItemInputSchema).min(1, "السلة فارغة"),
-  customer: customerInfoSchema,
-  paymentMethod: z.enum(["cash", "vodafone_cash", "instapay"]).optional().default("cash"),
-  paymentProofUrl: z.string().trim().url().optional(),
-  paymentProofPublicId: z.string().trim().optional(),
-  /** رقم مرجع التحويل كما أدخله العميل — اختياري ويظهر على ورقة الطلب للمراجعة */
-  transactionReference: z
-    .string()
-    .trim()
-    .min(3, "رقم مرجع التحويل قصير جداً")
-    .max(80, "رقم مرجع التحويل طويل جداً")
-    .optional(),
-  clientOrderId: z.string().trim().min(8, "معرّف الطلب غير صالح").max(80, "معرّف الطلب غير صالح").optional(),
-  /** حقل قديم للتوافق مع العملاء القدامى — العملاء الجدد يرسلون الكود داخل كل منتج */
-  couponCode: z.string().trim().max(30).optional(),
-});
+export const createOrderSchema = z
+  .object({
+    items: z.array(orderItemInputSchema).min(1, "السلة فارغة"),
+    customer: customerInfoSchema,
+    fulfillmentType: z.enum(["delivery", "pickup"]).optional().default("delivery"),
+    paymentMethod: z.enum(["cash", "vodafone_cash", "instapay"]).optional().default("cash"),
+    paymentProofUrl: z.string().trim().url().optional(),
+    paymentProofPublicId: z.string().trim().optional(),
+    /** رقم مرجع التحويل كما أدخله العميل — اختياري ويظهر على ورقة الطلب للمراجعة */
+    transactionReference: z
+      .string()
+      .trim()
+      .min(3, "رقم مرجع التحويل قصير جداً")
+      .max(80, "رقم مرجع التحويل طويل جداً")
+      .optional(),
+    clientOrderId: z.string().trim().min(8, "معرّف الطلب غير صالح").max(80, "معرّف الطلب غير صالح").optional(),
+    /** حقل قديم للتوافق مع العملاء القدامى — العملاء الجدد يرسلون الكود داخل كل منتج */
+    couponCode: z.string().trim().max(30).optional(),
+  })
+  .superRefine((data, ctx) => {
+    if (data.fulfillmentType !== "pickup" && !data.customer.address?.trim()) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["customer", "address"],
+        message: "العنوان مطلوب للتوصيل",
+      });
+    }
+  });
 
 /** إنشاء طلب تليفون من لوحة الكاشير (يتطلب جلسة موظف) */
-export const createPhoneOrderSchema = z.object({
-  items: z.array(orderItemInputSchema).min(1, "السلة فاضية"),
-  customer: customerInfoSchema,
-  paymentMethod: z.enum(["cash", "vodafone_cash", "instapay"]).default("cash"),
-  couponCode: z.string().trim().max(30).optional(),
-  clientOrderId: z.string().trim().min(8, "معرّف الطلب غير صالح").max(80, "معرّف الطلب غير صالح"),
-});
+export const createPhoneOrderSchema = z
+  .object({
+    items: z.array(orderItemInputSchema).min(1, "السلة فاضية"),
+    customer: customerInfoSchema,
+    fulfillmentType: z.enum(["delivery", "pickup"]).optional().default("delivery"),
+    paymentMethod: z.enum(["cash", "vodafone_cash", "instapay"]).default("cash"),
+    couponCode: z.string().trim().max(30).optional(),
+    clientOrderId: z.string().trim().min(8, "معرّف الطلب غير صالح").max(80, "معرّف الطلب غير صالح"),
+  })
+  .superRefine((data, ctx) => {
+    if (data.fulfillmentType !== "pickup" && !data.customer.address?.trim()) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["customer", "address"],
+        message: "العنوان مطلوب للتوصيل",
+      });
+    }
+  });
 
 /* ─── إدارة الطلبات ──────────────────────────────────────────────── */
 /** الإلغاء هو التغيير الوحيد المسموح على حالة الطلب — والسبب مطلوب */
